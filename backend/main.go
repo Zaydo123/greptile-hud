@@ -61,8 +61,41 @@ func main() {
 	handler := logRequests(newMux(s))
 	addr := ":" + cfg.port
 	logf("vibecoders server listening on %s", addr)
-	if err := http.ListenAndServe(addr, handler); err != nil {
+	if err := newHTTPServer(addr, handler).ListenAndServe(); err != nil {
 		logger.Fatalf("server: %v", err)
+	}
+}
+
+// Connection timeouts for the public HTTP server. The service is
+// unauthenticated and reachable from the internet, so a bare ListenAndServe
+// (a zero http.Server has every timeout disabled) lets a client hold a socket
+// open forever by trickling a request — classic Slowloris. These bound each
+// phase without constraining real use: the largest request body is a 300 KB
+// avatar, and the HUD polls small JSON every 20s, so a slow client has only
+// ever been an attack here.
+const (
+	// httpReadHeaderTimeout bounds request-line + headers.
+	httpReadHeaderTimeout = 10 * time.Second
+	// httpReadTimeout bounds the whole request, body included.
+	httpReadTimeout = 60 * time.Second
+	// httpWriteTimeout bounds writing the response. Generous, because it also
+	// caps how long a stalled reader can keep the handler's goroutine.
+	httpWriteTimeout = 60 * time.Second
+	// httpIdleTimeout keeps a keep-alive connection between the HUD's 20s
+	// polls alive without holding an unused one for hours.
+	httpIdleTimeout = 120 * time.Second
+)
+
+// newHTTPServer builds the server with those timeouts set. It is factored out
+// of main so the policy is unit-testable without binding a port.
+func newHTTPServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: httpReadHeaderTimeout,
+		ReadTimeout:       httpReadTimeout,
+		WriteTimeout:      httpWriteTimeout,
+		IdleTimeout:       httpIdleTimeout,
 	}
 }
 

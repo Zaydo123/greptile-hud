@@ -202,3 +202,6 @@ WezTerm, Alacritty, kitty, Neovide — override with `VC_APPS`.
 - Profile photos are images the user chose to upload. They are public to anyone
   who knows the username, like everything else here.
 - No code, keystrokes, or repo data is ever sent.
+- The HTTP server bounds every connection phase (10s to send headers, 60s per
+  request and response, 120s keep-alive idle), so a public unauthenticated
+  client can't hold a socket open indefinitely.
