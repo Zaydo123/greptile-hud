@@ -79,6 +79,57 @@ func TestUnknownPathNotFound(t *testing.T) {
 	}
 }
 
+// TestEveryAPIRouteRegistered pins the whole wire surface against newMux. The
+// HUD calls each of these paths by hand-written URL, so a route that is
+// dropped or whose method is narrowed in an edit fails only at runtime — the
+// app shows an empty panel and the build stays green. Every entry must be
+// dispatched (not 404) and must accept its method (not 405). The DB is broken
+// on purpose: handlers are expected to answer 400/500, and only the routing
+// verdict matters here.
+func TestEveryAPIRouteRegistered(t *testing.T) {
+	mux := newMux(brokenDB(t))
+
+	routes := []struct {
+		method string
+		path   string
+	}{
+		{http.MethodGet, "/api/health"},
+		{http.MethodGet, "/api/user"},
+		{http.MethodGet, "/api/online"},
+		{http.MethodGet, "/api/leaderboard"},
+		{http.MethodGet, "/api/statuses"},
+		{http.MethodPost, "/api/status"},
+		{http.MethodDelete, "/api/status"},
+		{http.MethodPost, "/api/pulse"},
+		{http.MethodGet, "/api/avatar"},
+		{http.MethodPut, "/api/avatar"},
+		{http.MethodDelete, "/api/avatar"},
+		{http.MethodPost, "/api/usage"},
+		{http.MethodGet, "/api/usage"},
+		{http.MethodGet, "/api/usage/crew"},
+		{http.MethodGet, "/api/status/history"},
+		{http.MethodPost, "/api/status/history"},
+		{http.MethodDelete, "/api/status/history"},
+		{http.MethodGet, "/api/banners"},
+		{http.MethodPost, "/api/banner"},
+		{http.MethodDelete, "/api/banner"},
+	}
+
+	for _, rt := range routes {
+		t.Run(rt.method+" "+rt.path, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, httptest.NewRequest(rt.method, rt.path, strings.NewReader("{}")))
+
+			if rec.Code == http.StatusNotFound {
+				t.Fatalf("%s %s returned 404: route is not registered on the mux", rt.method, rt.path)
+			}
+			if rec.Code == http.StatusMethodNotAllowed {
+				t.Fatalf("%s %s returned 405: method is not registered for this path", rt.method, rt.path)
+			}
+		})
+	}
+}
+
 func TestHealthMethodNotAllowed(t *testing.T) {
 	mux := newMux(brokenDB(t))
 
