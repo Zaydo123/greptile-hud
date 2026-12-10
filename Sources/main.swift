@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hideToken = 0
     private var updateCheckTimer: Timer?
     private var vibecodersTimer: Timer?
+    private var heartbeatTimer: Timer?
     private var statusGuardTimer: Timer?
 
     private var rightShiftDown = false
@@ -72,14 +73,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateCheckTimer = Timer.scheduledTimer(withTimeInterval: 6 * 60 * 60, repeats: true) { [weak self] _ in
             Task { await self?.updater.checkForUpdates(userInitiated: false) }
         }
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+        // Keep GitHub and crew network sweeps quiet while the overlay is hidden.
+        // A show refreshes both immediately; visible Actions retain their 20s tick.
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 5 * 60, repeats: true) { [weak self] _ in
             Task { await self?.store.refresh() }
         }
-        vibecodersTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+        vibecodersTimer = Timer.scheduledTimer(withTimeInterval: 5 * 60, repeats: true) { [weak self] _ in
+            Task { await self?.vibecoders.refresh() }
+        }
+        // Presence and usage uploads must not inherit the slower display cadence.
+        heartbeatTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.vibecoders.heartbeatIfActive()
             self.vibecoders.flushUsage(self.usage)
-            Task { await self.vibecoders.refresh() }
         }
         // Auto-stop guard: end Focus when the user goes idle, and end ANY
         // activity that has run past the 8-hour cap. Runs on a short interval so
@@ -414,6 +420,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showOverlay(pinned: Bool) {
         if pinned { self.pinned = true }
         Task { await store.refresh() }
+        if vibecoders.hasUsername,
+           vibecoders.lastRefresh.map({ Date().timeIntervalSince($0) > 60 }) ?? true {
+            Task { await vibecoders.refresh() }
+        }
         startLiveRefresh()
         hideToken += 1   // supersede any fade-out still in flight
 
