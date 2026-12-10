@@ -19,11 +19,17 @@ import UniformTypeIdentifiers
 enum ScreenCapturePrefs {
     private static let domain = "com.apple.screencapture" as CFString
     private static let thumbnailKey = "show-thumbnail" as CFString
+    /// macOS 27 uses a separate screenshot location key; earlier releases use
+    /// `location`. Reading a stale legacy value on 27 watches the wrong folder.
+    private static var locationKey: String {
+        if #available(macOS 27, *) { return "location-screenshot" }
+        return "location"
+    }
 
     /// The folder screenshots are saved to (⌘⇧5 ▸ Options), defaulting to the Desktop.
     static func location() -> URL {
         CFPreferencesAppSynchronize(domain)
-        if let raw = CFPreferencesCopyAppValue("location" as CFString, domain) as? String {
+        if let raw = CFPreferencesCopyAppValue(locationKey as CFString, domain) as? String {
             let path = (raw as NSString).expandingTildeInPath
             var isDir: ObjCBool = false
             if FileManager.default.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue {
