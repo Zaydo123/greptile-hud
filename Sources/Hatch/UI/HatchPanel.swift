@@ -10,7 +10,7 @@ final class HatchPanel: NSPanel {
 
     init(level: NSWindow.Level = .popUpMenu, acceptsKey: Bool = false) {
         self.acceptsKey = acceptsKey
-        baseLevel = level
+        liftsAboveHUD = level.rawValue >= NSWindow.Level.popUpMenu.rawValue
         super.init(contentRect: .zero,
                    styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
                    backing: .buffered, defer: true)
@@ -25,18 +25,23 @@ final class HatchPanel: NSPanel {
         isReleasedWhenClosed = false
         animationBehavior = .none
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        // Note: `isFloatingPanel = true` above resets the level to `.floating`; that effective
+        // level is what standalone Hatch has always used, so it's the base we keep.
+        baseLevel = self.level
     }
 
     /// The level this overlay normally uses. Only while Greptile HUD's own (screen-saver level)
     /// panel is on screen are menu-level overlays lifted above it — otherwise a pinned HUD would
     /// cover the switcher and previews, and at other times they stay at their ordinary level.
-    private let baseLevel: NSWindow.Level
+    private var baseLevel: NSWindow.Level = .floating
+    /// Whether this overlay was requested at menu level or above (switcher, previews, popovers).
+    private let liftsAboveHUD: Bool
 
     /// Picks the level for the next show. A level set explicitly by the owner (e.g. the
     /// expanded preview sits one below its preview panel) is left alone.
     private func updateLevelForShow() {
         guard level == baseLevel || level == .aboveHUD else { return }
-        let lift = baseLevel.rawValue >= NSWindow.Level.popUpMenu.rawValue && HatchFeature.shared.hudVisible()
+        let lift = liftsAboveHUD && HatchFeature.shared.hudVisible()
         let want = lift ? NSWindow.Level.aboveHUD : baseLevel
         if level != want { level = want }
     }

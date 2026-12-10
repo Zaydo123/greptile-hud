@@ -1,6 +1,7 @@
 import AppKit
 
-/// Hiding the macOS Dock = `autohide` on with a 1000 s reveal delay, so it never appears. The
+/// Hiding the macOS Dock = `autohide` on with a ~1000 s reveal delay (sentinel 1000.0421), so
+/// it never appears. The
 /// user's original values are saved first and restored when the option is turned off, when
 /// Greptile HUD quits, by a watchdog after a crash, or on the next launch.
 ///
@@ -18,15 +19,19 @@ final class NativeDockBackupFile: ObservableObject {
         value = Self.load()
     }
 
-    /// Re-reads the file (another Greptile HUD instance may have changed it).
-    func reload() { value = Self.load() }
+    /// Re-reads the file (another Greptile HUD instance may have changed it). A missing or
+    /// unreadable file keeps what we already know — nothing here deletes it, so that means it
+    /// was removed externally, and forgetting a "hidden" record would strand the Dock hidden.
+    func reload() {
+        guard let v = Self.read(), v != value else { return }
+        value = v
+    }
 
-    private static func load() -> NativeDockBackup {
-        if let data = try? Data(contentsOf: Self.url),
-           let v = try? JSONDecoder().decode(NativeDockBackup.self, from: data) {
-            return v
-        }
-        return NativeDockBackup()
+    private static func load() -> NativeDockBackup { read() ?? NativeDockBackup() }
+
+    private static func read() -> NativeDockBackup? {
+        guard let data = try? Data(contentsOf: Self.url) else { return nil }
+        return try? JSONDecoder().decode(NativeDockBackup.self, from: data)
     }
 
     /// Writes atomically; returns false (and keeps the old value) if the write failed.
