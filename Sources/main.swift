@@ -56,6 +56,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         vibecoders.publishStatus(statuses.active)
         usage.start()
         shots.start()
+        HatchFeature.shared.hudVisible = { [weak self] in self?.panel?.isVisible ?? false }
+        HatchFeature.shared.start()
         // Completed statuses go to the server shortly after they change
         // (stop, rename, auto-stop), and once at launch to catch up.
         historySync = statuses.$sessions
@@ -145,6 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(updates)
         menu.addItem(reset)
         addScreenshotMenu(menu)
+        addHatchMenu(menu)
 
         menu.addItem(.separator())
         addStatusMenu(menu)
@@ -216,6 +219,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openScreenshotsFolder() { shots.openFolder() }
+
+    /// Opt-in Hatch: Dock previews, window switcher, Dock replacement and widgets.
+    private func addHatchMenu(_ menu: NSMenu) {
+        let hatch = HatchFeature.shared
+        let root = NSMenuItem(title: "Dock & Window Switcher", action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        let on = hatch.isEnabled
+
+        let toggle = NSMenuItem(title: "Enable Hatch (Dock Previews, ⌥⇥ Switcher, Dock)",
+                                action: #selector(toggleHatch), keyEquivalent: "")
+        toggle.target = self
+        toggle.state = on ? .on : .off
+        sub.addItem(toggle)
+        let note = NSMenuItem(title: on ? "Local only — weather, lyrics & Spotify art go online if you turn them on"
+                                        : "Off — no shortcuts, overlays or permission prompts",
+                              action: nil, keyEquivalent: "")
+        note.isEnabled = false
+        sub.addItem(note)
+
+        if on {
+            sub.addItem(.separator())
+            if hatch.needsPermissions {
+                let perms = NSMenuItem(title: "Grant Permissions…", action: #selector(openHatchPermissions), keyEquivalent: "")
+                perms.target = self
+                sub.addItem(perms)
+            }
+            if hatch.canShowSwitcher {
+                let switcher = NSMenuItem(title: "Show Window Switcher", action: #selector(showHatchSwitcher), keyEquivalent: "")
+                switcher.target = self
+                sub.addItem(switcher)
+            }
+            if let dock = Services.dock {
+                let item = NSMenuItem(title: "Replace the macOS Dock", action: #selector(toggleHatchDock), keyEquivalent: "")
+                item.target = self
+                item.state = dock.isEnabled ? .on : .off
+                sub.addItem(item)
+            }
+            let settings = NSMenuItem(title: "Hatch Settings…", action: #selector(openHatchSettings), keyEquivalent: "")
+            settings.target = self
+            sub.addItem(settings)
+        }
+
+        root.submenu = sub
+        menu.addItem(root)
+    }
+
+    @objc private func toggleHatch() { HatchFeature.shared.setEnabled(!HatchFeature.shared.isEnabled) }
+    @objc private func openHatchPermissions() { HatchFeature.shared.openPermissions() }
+    @objc private func showHatchSwitcher() { HatchFeature.shared.showSwitcher() }
+    @objc private func openHatchSettings() { HatchFeature.shared.openSettings() }
+    @objc private func toggleHatchDock() { Services.dock.map { $0.setEnabled(!$0.isEnabled) } }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        HatchFeature.shared.terminate()
+    }
 
     private func addStatusMenu(_ menu: NSMenu) {
         let header = NSMenuItem(title: "Status", action: nil, keyEquivalent: "")
