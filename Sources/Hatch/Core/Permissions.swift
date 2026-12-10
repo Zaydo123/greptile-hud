@@ -21,24 +21,29 @@ final class Permissions: ObservableObject {
 
     private init() {}
 
-    /// Onboarding and Settings › General each hold one claim; the 1 s check runs while any is held.
-    private var pollClaims = 0
+    /// Each window that needs live permission state holds a claim; the 1 s check runs while any
+    /// claim is held. Claims are identified so a late release can't drop someone else's.
+    private var pollClaims: Set<UUID> = []
 
-    func startPolling() {
-        pollClaims += 1
-        refresh()
-        guard timer == nil else { return }
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+    @discardableResult
+    func startPolling() -> UUID {
+        let claim = UUID()
+        pollClaims.insert(claim)
+        if timer == nil {
+            timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refresh() }
+            }
         }
+        refresh()
+        return claim
     }
 
-    func stopPolling() {
-        pollClaims = max(0, pollClaims - 1)
-        if pollClaims == 0 { stopAllPolling() }
+    func stopPolling(_ claim: UUID?) {
+        guard let claim, pollClaims.remove(claim) != nil else { return }
+        if pollClaims.isEmpty { timer?.invalidate(); timer = nil }
     }
 
-    func stopAllPolling() { pollClaims = 0; timer?.invalidate(); timer = nil }
+    func stopAllPolling() { pollClaims.removeAll(); timer?.invalidate(); timer = nil }
 
     func refresh() {
         let ax = AXIsProcessTrusted()

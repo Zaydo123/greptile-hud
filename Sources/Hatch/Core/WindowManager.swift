@@ -123,6 +123,7 @@ final class WindowManager: ObservableObject {
         for o in appObservers.values { o.invalidate() }
         appObservers.removeAll()
         offSpaceCache.removeAll()
+        lastMinimized.removeAll()
     }
 
     // MARK: Queries
@@ -253,6 +254,7 @@ final class WindowManager: ObservableObject {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.sweepInFlight.remove(pid)
+                guard self.isRunning else { return }  // stopped while sweeping: drop the results
                 let oldIDs = Set((self.offSpaceCache[pid] ?? []).compactMap(\.windowID))
                 self.offSpaceCache[pid] = found
                 if Set(found.compactMap(\.windowID)) != oldIDs { self.bump() }

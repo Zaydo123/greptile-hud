@@ -265,6 +265,7 @@ final class WVoiceMemos: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
 struct WVoiceMemoTile: View {
     let ctx: WidgetContext
     @ObservedObject private var vm = WVoiceMemos.shared
+    @Environment(\.wPreview) private var preview
 
     var body: some View {
         let m = WM(ctx)
@@ -300,7 +301,7 @@ struct WVoiceMemoTile: View {
                 }
             }
         }
-        .onAppear { vm.reload() }
+        .onAppear { if !preview { vm.reload() } }
     }
 
     private func recordGlyph(m: WM, size: CGFloat) -> some View {
@@ -322,6 +323,7 @@ struct WVoiceMemoTile: View {
 
 struct WVoiceMemoExpanded: View {
     @ObservedObject private var vm = WVoiceMemos.shared
+    @Environment(\.wPreview) private var preview
 
     var body: some View {
         WPopover("Voice Memos", symbol: "waveform.circle.fill", color: .red, subtitle: "\(vm.memos.count) recordings", accessory: {
@@ -391,7 +393,7 @@ struct WVoiceMemoExpanded: View {
                 }
             }
         }
-        .onAppear { vm.reload() }
+        .onAppear { if !preview { vm.reload() } }
     }
 }
 

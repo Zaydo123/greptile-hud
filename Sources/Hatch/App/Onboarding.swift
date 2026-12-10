@@ -6,10 +6,11 @@ final class OnboardingWindowController {
     static let shared = OnboardingWindowController()
     private var window: NSWindow?
     private var closeToken: NSObjectProtocol?
+    private var pollClaim: UUID?
 
     func show() {
         if window == nil {
-            Permissions.shared.startPolling()
+            pollClaim = Permissions.shared.startPolling()
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 520),
                              styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
             w.titlebarAppearsTransparent = true
@@ -44,7 +45,8 @@ final class OnboardingWindowController {
         if let closeToken { NotificationCenter.default.removeObserver(closeToken) }
         closeToken = nil
         window = nil
-        Permissions.shared.stopPolling()
+        Permissions.shared.stopPolling(pollClaim)
+        pollClaim = nil
         DispatchQueue.main.async { w.contentView = nil }
     }
 }

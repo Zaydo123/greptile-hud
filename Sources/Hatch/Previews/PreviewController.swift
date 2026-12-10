@@ -119,6 +119,7 @@ final class PreviewController: PreviewPresenting, PreviewInteraction {
         folderPresentToken = nil
         model.folder?.deactivate()
         hide(animated: false)
+        model.thumbnails.clear()
         started = false
         if let tapHandler { InputTap.shared.removeHandler(tapHandler) }
         tapHandler = nil

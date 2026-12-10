@@ -46,9 +46,10 @@ final class SettingsWindowController {
         if let closeToken { NotificationCenter.default.removeObserver(closeToken) }
         closeToken = nil
         window = nil
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self] in
             w.contentView = nil
-            NSApp.setActivationPolicy(.accessory)
+            // Settings may have been reopened (a new window) before this ran; keep it regular.
+            if self?.window == nil { NSApp.setActivationPolicy(.accessory) }
         }
     }
 }

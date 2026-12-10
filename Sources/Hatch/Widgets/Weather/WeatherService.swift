@@ -76,6 +76,8 @@ final class WWeather: WSampler {
     @Published private(set) var lastError: String?
     private var timer: Timer?
     private var forward: AnyCancellable?
+    /// The forecast request in flight; cancelled when the last weather widget goes away.
+    private var fetchTask: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -92,6 +94,9 @@ final class WWeather: WSampler {
     }
 
     override func end() {
+        fetchTask?.cancel()
+        fetchTask = nil
+        loading = false
         timer?.invalidate()
         timer = nil
     }
@@ -119,17 +124,20 @@ final class WWeather: WSampler {
         ]
         guard let url = c.url else { return }
         loading = true
-        Task {
+        fetchTask = Task {
             do {
                 let (body, response) = try await WWeather.session.data(from: url)
                 guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
                 let r = try JSONDecoder().decode(ForecastResponse.self, from: body)
+                try Task.checkCancellation()  // stopped meanwhile: don't persist anything
                 cache.value.data = r.toData(latitude: loc.latitude, longitude: loc.longitude)
                 lastError = nil
             } catch {
+                if Task.isCancelled { return }  // end() already reset state
                 lastError = "Couldn't update weather (\(error.localizedDescription))"
             }
             loading = false
+            fetchTask = nil
         }
     }
 

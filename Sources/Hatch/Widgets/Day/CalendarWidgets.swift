@@ -245,13 +245,14 @@ struct WMonthExpanded: View {
             }
         }) {
             VStack(alignment: .leading, spacing: 10) {
-                WMonthGrid(month: month, today: Date(), selected: selected, busy: ek.busyDays(inMonthOf: month),
+                WMonthGrid(month: month, today: Date(), selected: selected, busy: preview ? [] : ek.busyDays(inMonthOf: month),
                            numbers: true, cell: 33) { selected = $0 }
                     .frame(maxWidth: .infinity)
                 Divider()
-                if ek.eventsGranted {
+                if ek.eventsGranted || preview {
                     let start = cal.startOfDay(for: selected)
-                    let events = ek.events(from: start, to: cal.date(byAdding: .day, value: 1, to: start) ?? start)
+                    let events = preview ? WEventKit.sampleEvents(now: start)
+                        : ek.events(from: start, to: cal.date(byAdding: .day, value: 1, to: start) ?? start)
                     Text(WTime.template("EEEEMMMMd").string(from: selected)).font(.system(size: 12, weight: .semibold))
                     if events.isEmpty {
                         Text("No events").font(.system(size: 12)).foregroundStyle(.secondary)

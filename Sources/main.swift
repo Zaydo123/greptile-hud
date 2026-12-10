@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         vibecoders.publishStatus(statuses.active)
         usage.start()
         shots.start()
+        HatchFeature.shared.hudVisible = { [weak self] in self?.panel?.isVisible ?? false }
         HatchFeature.shared.start()
         // Completed statuses go to the server shortly after they change
         // (stop, rename, auto-stop), and once at launch to catch up.
@@ -231,7 +232,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         toggle.target = self
         toggle.state = on ? .on : .off
         sub.addItem(toggle)
-        let note = NSMenuItem(title: on ? "Runs on this Mac — nothing goes to your Crew"
+        let note = NSMenuItem(title: on ? "Local only — weather, lyrics & Spotify art go online if you turn them on"
                                         : "Off — no shortcuts, overlays or permission prompts",
                               action: nil, keyEquivalent: "")
         note.isEnabled = false
@@ -244,7 +245,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 perms.target = self
                 sub.addItem(perms)
             }
-            if !hatch.needsPermissions {
+            if hatch.canShowSwitcher {
                 let switcher = NSMenuItem(title: "Show Window Switcher", action: #selector(showHatchSwitcher), keyEquivalent: "")
                 switcher.target = self
                 sub.addItem(switcher)

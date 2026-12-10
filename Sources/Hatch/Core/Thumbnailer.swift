@@ -21,19 +21,25 @@ final class Thumbnailer {
     /// Maximum pixel dimension of captured images; previews scale down from here.
     var maxDimension: CGFloat = 900
 
+    /// False while Hatch is off: no capture starts and nothing is cached.
+    var isEnabled = false
+
     private init() {}
 
     func cached(_ id: CGWindowID) -> CGImage? { cache[id]?.image }
 
     /// Returns a fresh capture when possible, otherwise the cached image.
     func image(for id: CGWindowID, maxAge: TimeInterval = 0.5) async -> CGImage? {
+        guard isEnabled else { return nil }
         if let c = cache[id], Date().timeIntervalSince(c.date) < maxAge { return c.image }
-        if let task = inFlight[id] { return await task.value }
         let started = epoch
+        if let task = inFlight[id] {
+            let img = await task.value
+            return started == epoch ? img : nil
+        }
         let task = Task<CGImage?, Never> { [weak self] in
             guard let self else { return nil }
-            let img = await self.capture(id)
-            return img
+            return await self.capture(id, epoch: started)
         }
         inFlight[id] = task
         let img = await task.value
@@ -59,6 +65,7 @@ final class Thumbnailer {
 
     /// Drops every image and pending capture (Hatch switched off).
     func clear() {
+        isEnabled = false
         epoch += 1
         inFlight.values.forEach { $0.cancel() }
         inFlight.removeAll()
@@ -70,7 +77,13 @@ final class Thumbnailer {
 
     /// Captures a batch concurrently (used when a preview panel opens).
     func prefetch(_ ids: [CGWindowID]) {
-        for id in ids { Task { _ = await image(for: id, maxAge: 1.0) } }
+        let started = epoch
+        for id in ids {
+            Task {
+                guard self.epoch == started else { return }  // queued before Hatch was switched off
+                _ = await self.image(for: id, maxAge: 1.0)
+            }
+        }
     }
 
     func forget(_ id: CGWindowID) {
@@ -85,6 +98,7 @@ final class Thumbnailer {
         guard force || Date().timeIntervalSince(scWindowsDate) > 1.0 else { return }
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
+            guard isEnabled else { return }
             scWindows = Dictionary(content.windows.map { ($0.windowID, $0) }, uniquingKeysWith: { a, _ in a })
             scWindowsDate = Date()
         } catch {
@@ -92,15 +106,15 @@ final class Thumbnailer {
         }
     }
 
-    private func capture(_ id: CGWindowID) async -> CGImage? {
-        guard Permissions.hasScreenRecording else { return nil }
+    private func capture(_ id: CGWindowID, epoch started: Int) async -> CGImage? {
+        guard isEnabled, epoch == started, Permissions.hasScreenRecording else { return nil }
         guard #available(macOS 14.0, *) else {
             let maxDimension = maxDimension
             return await Task.detached(priority: .userInitiated) { Self.legacyCapture(id, maxDimension: maxDimension) }.value
         }
         await refreshShareableContent()
         if scWindows[id] == nil { await refreshShareableContent(force: true) }
-        guard let window = scWindows[id] else { return nil }
+        guard epoch == started, let window = scWindows[id] else { return nil }
         let filter = SCContentFilter(desktopIndependentWindow: window)
         let config = SCStreamConfiguration()
         let scale = CGFloat(filter.pointPixelScale)

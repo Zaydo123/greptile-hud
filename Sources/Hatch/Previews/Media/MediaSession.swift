@@ -15,6 +15,9 @@ final class MediaSession: ObservableObject {
     private var fetching = false
     private var artworkKey: String?
     private var lyricsKey: String?
+    /// Network/AppleScript lookups in flight; cancelled by `stop()`.
+    private var artworkTask: Task<Void, Never>?
+    private var lyricsTask: Task<Void, Never>?
     private var pendingVolume: Int?
     private var volumeInFlight = false
     /// Ignore poll results briefly after a local change so the UI doesn't jump back.
@@ -52,6 +55,12 @@ final class MediaSession: ObservableObject {
     func stop() {
         timer?.invalidate()
         timer = nil
+        artworkTask?.cancel()
+        artworkTask = nil
+        lyricsTask?.cancel()
+        lyricsTask = nil
+        artworkKey = nil
+        lyricsKey = nil
     }
 
     func refresh() {
@@ -118,8 +127,10 @@ final class MediaSession: ObservableObject {
         guard settings.showArtwork else { artwork = nil; return }
         switch player {
         case .music:
-            Task { [weak self] in
+            artworkTask?.cancel()
+            artworkTask = Task { [weak self] in
                 let data = await MediaPlayerBridge.shared.musicArtwork()
+                guard !Task.isCancelled else { return }
                 guard let self, self.artworkKey == key else { return }
                 self.artwork = data.flatMap { NSImage(data: $0) }
             }
@@ -129,8 +140,10 @@ final class MediaSession: ObservableObject {
                   url.scheme == "https" else { artwork = nil; return }
             if let cached = Self.spotifyArtworkCache[urlString] { artwork = cached; return }
             artwork = nil
-            Task { [weak self] in
-                guard let (data, _) = try? await URLSession.shared.data(from: url), let image = NSImage(data: data) else { return }
+            artworkTask?.cancel()
+            artworkTask = Task { [weak self] in
+                guard let (data, _) = try? await URLSession.shared.data(from: url), !Task.isCancelled,
+                      let image = NSImage(data: data) else { return }
                 if Self.spotifyArtworkCache.count > 30 { Self.spotifyArtworkCache.removeAll() }
                 Self.spotifyArtworkCache[urlString] = image
                 guard let self, self.artworkKey == key else { return }
@@ -149,8 +162,10 @@ final class MediaSession: ObservableObject {
         guard key != lyricsKey else { return }
         lyricsKey = key
         lyrics = .loading
-        Task { [weak self] in
+        lyricsTask?.cancel()
+        lyricsTask = Task { [weak self] in
             let lines = await MediaLyricsService.lyrics(for: np)
+            guard !Task.isCancelled else { return }
             guard let self, self.lyricsKey == key else { return }
             self.lyrics = lines.map { .lines($0) } ?? .unavailable
         }

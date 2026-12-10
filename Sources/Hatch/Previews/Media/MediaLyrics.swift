@@ -30,6 +30,7 @@ enum MediaLyricsService {
         if let hit = cache[key] { return hit }
         if misses.contains(key) { return nil }
         let result = await fetch(title: track.title, artist: track.artist, album: track.album, duration: track.duration)
+        if Task.isCancelled { return nil }  // stopped mid-lookup: don't cache, don't record a miss
         if let result {
             if cache.count > 50 { cache.removeAll() }
             cache[key] = result
@@ -63,7 +64,9 @@ enum MediaLyricsService {
             let lines = parseLRC(synced)
             if !lines.isEmpty { return lines }
         }
-        // …then a search, picking the closest duration with synced lyrics.
+        // …then a search, picking the closest duration with synced lyrics — unless the
+        // session stopped meanwhile (Hatch switched off): no second request.
+        if Task.isCancelled { return nil }
         let search = [URLQueryItem(name: "track_name", value: title), URLQueryItem(name: "artist_name", value: artist)]
         guard let req = request("/api/search", search),
               let (data, response) = try? await URLSession.shared.data(for: req),

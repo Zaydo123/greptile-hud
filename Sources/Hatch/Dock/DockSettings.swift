@@ -122,6 +122,8 @@ struct NativeDockBackup: Codable, Equatable {
     var hiddenByHatch = false
     var autohide: Bool? = nil
     var autohideDelay: Double? = nil
+    /// Token of the hide that owns this record; only that hide's watchdog may act on it.
+    var owner: String? = nil
 }
 
 @MainActor

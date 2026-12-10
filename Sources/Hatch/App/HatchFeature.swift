@@ -18,6 +18,9 @@ final class HatchFeature {
     private var cancellables: Set<AnyCancellable> = []
     private var axToken: NSObjectProtocol?
 
+    /// Set by the host: whether Greptile HUD's overlay panel is on screen right now.
+    var hudVisible: () -> Bool = { false }
+
     private init() {}
 
     /// Called once at launch.
@@ -57,6 +60,9 @@ final class HatchFeature {
         Services.switcher?.showSwitcher(scope: .all)
     }
 
+    /// The switcher works with Accessibility alone (thumbnails need Screen Recording).
+    var canShowSwitcher: Bool { InputTap.shared.isRunning }
+
     var needsPermissions: Bool { !Permissions.hasAccessibility || !Permissions.hasScreenRecording }
 
     // MARK: Lifecycle
@@ -75,6 +81,7 @@ final class HatchFeature {
             MainActor.assumeIsolated { self?.accessibilityGranted() }
         }
 
+        Thumbnailer.shared.isEnabled = true
         WindowManager.shared.start()
         NativeDockObserver.shared.start()
         PreviewsModule.start()
@@ -84,13 +91,13 @@ final class HatchFeature {
 
         // Granted later (e.g. after an update re-signs the app): watch for it so the tap and
         // window observers come alive without a relaunch.
-        if !Permissions.hasAccessibility, !awaitingGrant {
-            awaitingGrant = true
-            Permissions.shared.startPolling()
+        if !Permissions.hasAccessibility, grantClaim == nil {
+            grantClaim = Permissions.shared.startPolling()
         }
     }
 
-    private var awaitingGrant = false
+    /// Polling claim held while waiting for Accessibility to be granted.
+    private var grantClaim: UUID?
 
     private func accessibilityGranted() {
         guard running else { return }
@@ -100,10 +107,8 @@ final class HatchFeature {
         WindowManager.shared.start()
         NativeDockObserver.shared.stop()
         NativeDockObserver.shared.start()
-        if awaitingGrant {
-            awaitingGrant = false
-            Permissions.shared.stopPolling()
-        }
+        Permissions.shared.stopPolling(grantClaim)
+        grantClaim = nil
     }
 
     private func stopModules() {
@@ -120,7 +125,7 @@ final class HatchFeature {
         InputTap.shared.stop()
         Thumbnailer.shared.clear()
         Permissions.shared.stopAllPolling()
-        awaitingGrant = false
+        grantClaim = nil
         cancellables.removeAll()
         if let axToken { NotificationCenter.default.removeObserver(axToken) }
         axToken = nil

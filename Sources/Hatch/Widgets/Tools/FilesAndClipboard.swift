@@ -406,19 +406,22 @@ final class WRecentFiles: WSampler {
 struct WRecentFilesTile: View {
     let ctx: WidgetContext
     @ObservedObject private var rf = WRecentFiles.shared
+    @Environment(\.wPreview) private var preview
+    /// The widget gallery shows this tile with no real data (no folder reads).
+    private var files: [WRecentFiles.File] { preview ? [] : rf.files }
 
     var body: some View {
         let m = WM(ctx)
         WTile(ctx, padding: m.short * 0.1) {
-            if rf.files.isEmpty {
+            if files.isEmpty {
                 WTileMessage(m: m, symbol: "clock.arrow.circlepath", text: m.isSmall ? nil : "No recent files")
-            } else if m.isSmall, let f = rf.files.first {
+            } else if m.isSmall, let f = files.first {
                 WDraggableFile(url: f.url) {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: f.url.path)).resizable().aspectRatio(contentMode: .fit)
                 }
             } else {
                 m.axis(spacing: m.pad * 0.6) {
-                    ForEach(rf.files.prefix(m.isLarge ? 4 : 2)) { f in
+                    ForEach(files.prefix(m.isLarge ? 4 : 2)) { f in
                         WDraggableFile(url: f.url) {
                             Button { NSWorkspace.shared.open(f.url) } label: {
                                 VStack(spacing: 1) {
@@ -442,16 +445,19 @@ struct WRecentFilesTile: View {
 
 struct WRecentFilesExpanded: View {
     @ObservedObject private var rf = WRecentFiles.shared
+    @Environment(\.wPreview) private var preview
+    /// The widget gallery shows this tile with no real data (no folder reads).
+    private var files: [WRecentFiles.File] { preview ? [] : rf.files }
 
     var body: some View {
         WPopover("Recent Files", symbol: "clock.arrow.circlepath", color: .blue,
                  subtitle: rf.usingFallback ? "Newest in Downloads" : "Opened in the last \(WidgetPrefs.current.recentFilesDays) days") {
-            if rf.files.isEmpty {
+            if files.isEmpty {
                 WPopoverMessage(symbol: "doc", title: "No recent files")
             } else {
                 ScrollView {
                     VStack(spacing: 3) {
-                        ForEach(rf.files) { f in
+                        ForEach(files) { f in
                             WDraggableFile(url: f.url) {
                                 Button { NSWorkspace.shared.open(f.url) } label: {
                                     HStack(spacing: 8) {
@@ -523,9 +529,12 @@ final class WScreenshots: WSampler {
     override func end() {
         source?.cancel()
         source = nil
+        reloadWork?.cancel()
+        reloadWork = nil
     }
 
     private func scheduleReload() {
+        guard isActive else { return }
         reloadWork?.cancel()
         let work = DispatchWorkItem { MainActor.assumeIsolated { WScreenshots.shared.reload() } }
         reloadWork = work
@@ -560,15 +569,18 @@ final class WScreenshots: WSampler {
 struct WScreenshotsTile: View {
     let ctx: WidgetContext
     @ObservedObject private var ss = WScreenshots.shared
+    @Environment(\.wPreview) private var preview
+    /// The widget gallery shows this tile with no real data (no folder reads).
+    private var shots: [URL] { preview ? [] : ss.shots }
 
     var body: some View {
         let m = WM(ctx)
         WTile(ctx, padding: m.short * 0.08) {
-            if ss.shots.isEmpty {
+            if shots.isEmpty {
                 WTileMessage(m: m, symbol: "camera.viewfinder", text: m.isSmall ? nil : "No screenshots")
             } else {
                 m.axis(spacing: m.short * 0.06) {
-                    ForEach(ss.shots.prefix(m.isSmall ? 1 : (m.isLarge ? 4 : 2)), id: \.self) { url in
+                    ForEach(shots.prefix(m.isSmall ? 1 : (m.isLarge ? 4 : 2)), id: \.self) { url in
                         WDraggableFile(url: url) {
                             WFileThumb(url: url, radius: m.radius * 0.6)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -586,18 +598,21 @@ struct WScreenshotsTile: View {
 
 struct WScreenshotsExpanded: View {
     @ObservedObject private var ss = WScreenshots.shared
+    @Environment(\.wPreview) private var preview
+    /// The widget gallery shows this tile with no real data (no folder reads).
+    private var shots: [URL] { preview ? [] : ss.shots }
 
     var body: some View {
         WPopover("Screenshots", symbol: "camera.viewfinder", color: .gray, subtitle: ss.folder.path.replacingOccurrences(
             of: FileManager.default.homeDirectoryForCurrentUser.path, with: "~"), accessory: {
             WCircleButton(symbol: "folder", size: 26, help: "Open folder") { NSWorkspace.shared.open(ss.folder) }
         }) {
-            if ss.shots.isEmpty {
+            if shots.isEmpty {
                 WPopoverMessage(symbol: "camera.viewfinder", title: "No screenshots yet", message: "Press ⇧⌘4 or ⇧⌘5 to take one.")
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                        ForEach(ss.shots, id: \.self) { url in
+                        ForEach(shots, id: \.self) { url in
                             WDraggableFile(url: url) {
                                 Button { NSWorkspace.shared.open(url) } label: {
                                     WFileThumb(url: url, radius: 8)

@@ -54,6 +54,10 @@ final class WEventKit: ObservableObject {
     /// Store-change observation runs only while a calendar/reminders widget has asked for data
     /// since Hatch started; `shutdown()` (Hatch switched off) ends it and drops what was read.
     private(set) var isActive = false
+    /// Which data a widget has asked for this activation (reminders aren't read for a calendar).
+    private var wantsReminders = false
+    /// Bumped by `shutdown()`; completions from an earlier activation are ignored.
+    private var activation = 0
 
     private init() {}
 
@@ -67,6 +71,10 @@ final class WEventKit: ObservableObject {
 
     func shutdown() {
         isActive = false
+        wantsReminders = false
+        activation += 1
+        requestingEvents = false
+        requestingReminders = false
         if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = nil
         eventCache = nil
@@ -81,7 +89,7 @@ final class WEventKit: ObservableObject {
         guard isActive else { return }
         eventCache = nil
         generation += 1
-        if remindersGranted { reloadReminders() }
+        if wantsReminders, remindersGranted { reloadReminders() }
     }
 
     private func refreshStatus() {
@@ -97,9 +105,11 @@ final class WEventKit: ObservableObject {
         refreshStatus()
         guard eventStatus == .notDetermined, !requestingEvents else { return }
         requestingEvents = true
+        let current = activation
         store.compatRequestAccess(to: .event) { _, _ in
             Task { @MainActor in
                 let me = WEventKit.shared
+                guard me.activation == current else { return }
                 me.requestingEvents = false
                 me.store.reset()
                 me.refreshStatus()
@@ -110,13 +120,16 @@ final class WEventKit: ObservableObject {
 
     func ensureReminders() {
         activate()
+        wantsReminders = true
         refreshStatus()
         if remindersGranted, !remindersLoaded { reloadReminders() }
         guard reminderStatus == .notDetermined, !requestingReminders else { return }
         requestingReminders = true
+        let current = activation
         store.compatRequestAccess(to: .reminder) { _, _ in
             Task { @MainActor in
                 let me = WEventKit.shared
+                guard me.activation == current else { return }
                 me.requestingReminders = false
                 me.refreshStatus()
                 me.storeChanged()
@@ -186,6 +199,7 @@ final class WEventKit: ObservableObject {
 
     func reloadReminders() {
         guard isActive, remindersGranted else { return }
+        let current = activation
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
         store.fetchReminders(matching: predicate) { result in
             let items: [WReminderItem] = (result ?? []).map { r in
@@ -203,7 +217,7 @@ final class WEventKit: ObservableObject {
                 }
             }
             Task { @MainActor in
-                guard WEventKit.shared.isActive else { return }  // Hatch switched off meanwhile
+                guard WEventKit.shared.activation == current else { return }  // Hatch switched off meanwhile
                 WEventKit.shared.reminders = items
                 WEventKit.shared.remindersLoaded = true
             }

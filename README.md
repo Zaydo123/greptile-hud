@@ -304,8 +304,9 @@ thumbnails need it; Greptile HUD may need a relaunch after granting it).
   (clocks, calendar, weather, system stats, Pomodoro, clipboard…). Turning it
   off or quitting restores your macOS Dock exactly as it was.
 
-Shortcuts Hatch takes while it's on: ⌥⇥ / ⌥⇧⇥, and ⌘↓ / ⌘` inside the
-macOS ⌘⇥ switcher; swiping on a Dock icon minimizes (down) or restores (up)
+Shortcuts Hatch takes while it's on: ⌥⇥ / ⌥⇧⇥, and — only while the macOS ⌘⇥
+switcher is open — ⌘↓ / ⌘` to step through the highlighted app's windows and
+⌘↑ / ⌘⇧↓ / ⌘⇧` to step back; swiping on a Dock icon minimizes (down) or restores (up)
 its windows. Everything else is off until you turn it on, including ⌥` for
 the current app's windows, snapping shortcuts, ⌘-right-click to quit from the
 Dock and scrolling on Dock icons. If Greptile HUD is ever force-quit while the

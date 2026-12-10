@@ -94,6 +94,8 @@ final class FolderPopModel: ObservableObject {
         stopWatching()
         reloadWork?.cancel()
         reloadWork = nil
+        loadToken += 1  // a listing still in flight is dropped, not published
+        isLoading = false
     }
 
     func settingsChanged() {

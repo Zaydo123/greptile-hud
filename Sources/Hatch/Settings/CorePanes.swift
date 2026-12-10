@@ -36,6 +36,7 @@ struct GeneralPane: View {
     @ObservedObject private var permissions = Permissions.shared
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var message: String?
+    @State private var pollClaim: UUID?
 
     var body: some View {
         SettingsPage(title: "General") {
@@ -75,8 +76,8 @@ struct GeneralPane: View {
                 if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
             }
         }
-        .onAppear { permissions.startPolling() }
-        .onDisappear { permissions.stopPolling() }
+        .onAppear { pollClaim = permissions.startPolling() }
+        .onDisappear { permissions.stopPolling(pollClaim); pollClaim = nil }
     }
 
     private func exportSettings() {
