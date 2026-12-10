@@ -15,12 +15,18 @@ final class NativeDockBackupFile: ObservableObject {
     @Published private(set) var value: NativeDockBackup
 
     private init() {
+        value = Self.load()
+    }
+
+    /// Re-reads the file (another Greptile HUD instance may have changed it).
+    func reload() { value = Self.load() }
+
+    private static func load() -> NativeDockBackup {
         if let data = try? Data(contentsOf: Self.url),
            let v = try? JSONDecoder().decode(NativeDockBackup.self, from: data) {
-            value = v
-        } else {
-            value = NativeDockBackup()
+            return v
         }
+        return NativeDockBackup()
     }
 
     /// Writes atomically; returns false (and keeps the old value) if the write failed.
@@ -41,7 +47,9 @@ final class NativeDockBackupFile: ObservableObject {
 @MainActor
 enum DockNativeDockHider {
     private static let domain = "com.apple.dock"
-    private static let hiddenDelay = 1000.0
+    /// A distinctive delay, so our own leftovers can't be confused with a user who hides
+    /// their Dock with a long delay themselves.
+    private static let hiddenDelay = 1000.0421
 
     static var isHiddenByHatch: Bool { NativeDockBackupFile.shared.value.hiddenByHatch }
 
@@ -55,12 +63,13 @@ enum DockNativeDockHider {
     /// record and a watcher that can undo it.
     static func hide() {
         let file = NativeDockBackupFile.shared
+        file.reload()
         let prefs = currentPrefs()
         var backup = file.value
         if !backup.hiddenByHatch {
             // Don't mistake our own leftovers (backup file deleted while hidden) for the user's
             // preference; restoring those would keep the Dock hidden forever.
-            let looksLikeOurs = prefs.autohide == true && (prefs.delay ?? 0) >= hiddenDelay - 1
+            let looksLikeOurs = prefs.autohide == true && isOurDelay(prefs.delay)
             backup = NativeDockBackup(hiddenByHatch: true,
                                       autohide: looksLikeOurs ? nil : prefs.autohide,
                                       autohideDelay: looksLikeOurs ? nil : prefs.delay)
@@ -69,15 +78,18 @@ enum DockNativeDockHider {
         backup.owner = UUID().uuidString
         guard file.write(backup) else { return }  // never hide without a recovery record
         startWatchdog(owner: backup.owner!)
-        if prefs.autohide == true, (prefs.delay ?? 0) >= hiddenDelay - 1 { return }  // already hidden
+        if prefs.autohide == true, isOurDelay(prefs.delay) { return }  // already hidden
         run("/usr/bin/defaults", ["write", domain, "autohide", "-bool", "true"])
-        run("/usr/bin/defaults", ["write", domain, "autohide-delay", "-float", "\(Int(hiddenDelay))"])
+        run("/usr/bin/defaults", ["write", domain, "autohide-delay", "-float", "\(hiddenDelay)"])
         restartDock()
         Log.dock.info("Hid the macOS Dock")
     }
 
+    private static func isOurDelay(_ d: Double?) -> Bool { d.map { abs($0 - hiddenDelay) < 0.001 } ?? false }
+
     static func restore() {
         let file = NativeDockBackupFile.shared
+        file.reload()
         guard file.value.hiddenByHatch else { return }
         let backup = file.value
         apply(backup)

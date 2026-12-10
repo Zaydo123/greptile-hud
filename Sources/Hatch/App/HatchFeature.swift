@@ -49,6 +49,7 @@ final class HatchFeature {
     /// Called from `applicationWillTerminate`; always gives the macOS Dock back.
     func terminate() {
         if running { stopModules() }
+        DockNativeDockHider.restore()  // no-op unless a hidden record remains (e.g. an earlier restore failed)
     }
 
     func openSettings(pane: String? = nil) { SettingsWindowController.shared.show(pane: pane) }

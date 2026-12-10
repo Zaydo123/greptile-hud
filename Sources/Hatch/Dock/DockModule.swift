@@ -78,7 +78,10 @@ final class DockController: DockPresenting {
             }
             .store(in: &cancellables)
         if s.enabled { startDock() }   // installs the per-display windows first…
-        reconcileNativeDock()           // …so this hides only if one actually exists (or restores)
+        // …then hide (or restore). When hiding is wanted, always go through hide() even if a
+        // previous run's record already says hidden: that rotates the owner token and arms this
+        // session's crash watchdog (hide() keeps the saved values and skips the Dock restart).
+        if wantsNativeDockHidden(settings) { DockNativeDockHider.hide() } else { reconcileNativeDock() }
     }
 
     func shutdown() {

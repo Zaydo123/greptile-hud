@@ -76,7 +76,7 @@ struct GeneralPane: View {
                 if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
             }
         }
-        .onAppear { pollClaim = permissions.startPolling() }
+        .onAppear { if pollClaim == nil { pollClaim = permissions.startPolling() } }
         .onDisappear { permissions.stopPolling(pollClaim); pollClaim = nil }
     }
 

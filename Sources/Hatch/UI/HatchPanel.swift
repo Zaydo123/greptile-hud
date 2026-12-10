@@ -32,15 +32,24 @@ final class HatchPanel: NSPanel {
     /// cover the switcher and previews, and at other times they stay at their ordinary level.
     private let baseLevel: NSWindow.Level
 
+    /// Picks the level for the next show. A level set explicitly by the owner (e.g. the
+    /// expanded preview sits one below its preview panel) is left alone.
+    private func updateLevelForShow() {
+        guard level == baseLevel || level == .aboveHUD else { return }
+        let lift = baseLevel.rawValue >= NSWindow.Level.popUpMenu.rawValue && HatchFeature.shared.hudVisible()
+        let want = lift ? NSWindow.Level.aboveHUD : baseLevel
+        if level != want { level = want }
+    }
+
+    // `orderFrontRegardless()` doesn't route through `order(_:relativeTo:)`, so both are covered.
     override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
-        // A level set explicitly by the owner (e.g. the expanded preview sits one below its
-        // preview panel) is left alone.
-        if place != .out, level == baseLevel || level == .aboveHUD {
-            let lift = baseLevel.rawValue >= NSWindow.Level.popUpMenu.rawValue && HatchFeature.shared.hudVisible()
-            let want = lift ? NSWindow.Level.aboveHUD : baseLevel
-            if level != want { level = want }
-        }
+        if place != .out { updateLevelForShow() }
         super.order(place, relativeTo: otherWin)
+    }
+
+    override func orderFrontRegardless() {
+        updateLevelForShow()
+        super.orderFrontRegardless()
     }
 
     override var canBecomeKey: Bool { acceptsKey }
