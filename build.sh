@@ -42,12 +42,16 @@ SOURCES=(
     "$ROOT/Sources/HUDView.swift"
     "$ROOT/Sources/main.swift"
 )
+# Hatch (opt-in Dock, window switcher, previews and widgets) lives in its own tree.
+while IFS= read -r f; do SOURCES+=("$f"); done < <(find "$ROOT/Sources/Hatch" -name '*.swift' | LC_ALL=C sort)
 
 echo "==> Compiling universal app (macOS 13+)"
 for ARCH in arm64 x86_64; do
     swiftc -O -swift-version 5 \
         -target "$ARCH-apple-macos13.0" -sdk "$SDK" \
         -framework AppKit -framework SwiftUI \
+        -framework ScreenCaptureKit -framework ApplicationServices -framework Carbon \
+        -framework ServiceManagement -framework IOKit -framework EventKit \
         -o "$BUILD_DIR/GreptileHUD-$ARCH" \
         "${SOURCES[@]}"
 done

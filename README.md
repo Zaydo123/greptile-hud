@@ -283,6 +283,33 @@ Documents, or Downloads, macOS asks once to let Greptile HUD read it.
 Screenshots never leave your Mac. Screenshots taken straight to the clipboard
 (⌃⌘⇧3/4) aren't saved as files, so the shelf doesn't see them.
 
+## Dock & Window Switcher — Hatch (opt-in)
+
+Greptile HUD bundles Hatch, a local,
+open-source take on DockDoor + DockDoor Pro. It is **off by default**; turn it
+on from the menu-bar icon ▸ **Dock & Window Switcher ▸ Enable Hatch**. The
+first time, a setup window asks for Accessibility and Screen Recording (window
+thumbnails need it; Greptile HUD may need a relaunch after granting it).
+
+- **Dock previews** — hover a Dock icon to see that app's windows, including
+  minimized ones and windows on other Spaces; click to focus, close/minimize/
+  tile from the preview. Folder Pop and music controls in the Dock too.
+- **⌥⇥ window switcher** — every window with live thumbnails; type to search,
+  ⌘W/⌘M/⌘Q/⌘H on the selection. ⌘⇥ is enhanced to pick a single window.
+- **Window gestures & snapping** — snap halves/quarters/full from shortcuts or
+  title-bar gestures; Dock-icon swipes to minimize/restore.
+- **Hatch Dock** (separate opt-in, **Replace the macOS Dock**) — a Dock per
+  display with app groups, folders, a file tray, profiles and 40+ widgets
+  (clocks, calendar, weather, system stats, Pomodoro, clipboard…). Turning it
+  off or quitting restores your macOS Dock exactly as it was.
+
+Everything is configured in **Hatch Settings…**. All of it runs on your Mac:
+nothing is uploaded, and only the weather widget (Open-Meteo) and synced lyrics
+touch the network, each only after you turn it on. Calendar, Reminders and
+microphone are asked for only when you add a widget that needs them. Settings
+live in `~/Library/Application Support/GreptileHUD/Hatch`. Window thumbnails
+use ScreenCaptureKit on macOS 14+ and the older window-snapshot API on 13.
+
 ## Updates and releases
 
 Greptile HUD checks GitHub Releases shortly after launch and every six hours
@@ -356,6 +383,8 @@ That's the only setup. After that, just hold Right Shift anywhere.
   When an update is waiting this reads **Install Update x.y.z…** (or shows download progress)
 - **Screenshot Shelf** — opt-in clipboard-and-corner screenshot thumbnails, and
   how long they stay on screen (see [Screenshot Shelf](#screenshot-shelf-opt-in))
+- **Dock & Window Switcher** — opt-in Hatch: Dock previews, the ⌥⇥ switcher,
+  and an optional Dock replacement (see [Hatch](#dock--window-switcher--hatch-opt-in))
 - **About Greptile HUD…** — current version, a link to the repo, and signing status
 - **Quit**
 

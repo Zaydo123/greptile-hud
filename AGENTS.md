@@ -35,6 +35,11 @@ The app:
   (`CrewAvatar`), usage breakdown bars, devtime-by-day columns, activity totals.
 - `Sources/Screenshots.swift`: the opt-in Screenshot Shelf — screenshot-folder
   watcher (`ScreenshotWatcher`), clipboard copy, and per-display corner cards.
+- `Sources/Hatch/`: the opt-in Hatch feature (Dock previews, window switcher,
+  Dock replacement, widgets), vendored from the standalone Hatch app.
+  `App/HatchFeature.swift` is its only entry point from `main.swift`;
+  `Core/Compat.swift` holds the macOS 13 shims. `build.sh` compiles every Swift
+  file under this folder.
 - `Sources/Updater.swift`: GitHub Releases checking, validation, installation,
   and relaunch logic.
 - `backend/`: Go + Postgres "vibecoders" service (devtime leaderboard, active
@@ -240,6 +245,25 @@ clicked control looking idle while its request is in flight.
   the clipboard hasn't changed since. Plain ⌘V is never intercepted.
 - Drags offer `.copy` only; the shelf never moves or renames a screenshot
   (Trash is an explicit button). Nothing about screenshots is uploaded.
+
+## Hatch (Dock & Window Switcher)
+
+- Off by default (`hatch.enabled` in UserDefaults). While off, nothing in
+  `Sources/Hatch` may run: no event tap, AX observers, thumbnail capture, or
+  permission prompts. The only launch-time work is restoring the macOS Dock if
+  a previous run left it hidden (`DockNativeDockHider`).
+- Switching it off at runtime must stop every module and core service
+  (`HatchFeature.stopModules`), and `applicationWillTerminate` must always give
+  the macOS Dock back. Never leave the user's Dock hidden.
+- Hatch was written against macOS 14. Keep the app's macOS 13 floor: use the
+  shims in `Core/Compat.swift` (or an `#available` fallback) for any 14-only
+  API; don't raise `LSMinimumSystemVersion` for Hatch.
+- Hatch is local-only. Nothing it sees (windows, titles, apps, files, calendar)
+  is uploaded or mixed into the Crew/usage data. Its storage lives in
+  `~/Library/Application Support/GreptileHUD/Hatch`, separate from a standalone
+  Hatch install.
+- Hatch's own colors and settings UI are intentionally its own; the `Tokyo`
+  palette rule applies to the HUD overlay, not to Hatch's panels.
 
 ## Stacked pull requests
 
