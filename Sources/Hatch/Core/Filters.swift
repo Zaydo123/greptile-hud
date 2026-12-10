@@ -103,7 +103,7 @@ struct BundleIDList: View {
                 let panel = NSOpenPanel()
                 panel.allowedContentTypes = [.application]
                 panel.directoryURL = URL(fileURLWithPath: "/Applications")
-                if panel.runModal() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier, !ids.contains(id) {
+                if panel.runAboveHUD() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier, !ids.contains(id) {
                     ids.append(id)
                 }
             }

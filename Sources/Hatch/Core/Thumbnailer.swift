@@ -9,6 +9,11 @@ final class Thumbnailer {
     static let shared = Thumbnailer()
 
     private var cache: [CGWindowID: (image: CGImage, date: Date)] = [:]
+    /// Decoded bytes held by `cache`; the oldest captures are dropped past `maxCacheBytes`.
+    private var cacheBytes = 0
+    private let maxCacheBytes = 96 * 1024 * 1024
+    /// Bumped by `clear()` so captures that finish afterwards are discarded, not cached.
+    private var epoch = 0
     private var scWindows: [CGWindowID: SCWindow] = [:]
     private var scWindowsDate = Date.distantPast
     private var inFlight: [CGWindowID: Task<CGImage?, Never>] = [:]
@@ -24,6 +29,7 @@ final class Thumbnailer {
     func image(for id: CGWindowID, maxAge: TimeInterval = 0.5) async -> CGImage? {
         if let c = cache[id], Date().timeIntervalSince(c.date) < maxAge { return c.image }
         if let task = inFlight[id] { return await task.value }
+        let started = epoch
         let task = Task<CGImage?, Never> { [weak self] in
             guard let self else { return nil }
             let img = await self.capture(id)
@@ -31,9 +37,35 @@ final class Thumbnailer {
         }
         inFlight[id] = task
         let img = await task.value
+        guard started == epoch else { return nil }  // Hatch was switched off meanwhile
         inFlight[id] = nil
-        if let img { cache[id] = (img, Date()) }
+        if let img { store(img, for: id) }
         return img ?? cache[id]?.image
+    }
+
+    private func store(_ img: CGImage, for id: CGWindowID) {
+        if let old = cache[id] { cacheBytes -= Self.cost(old.image) }
+        cache[id] = (img, Date())
+        cacheBytes += Self.cost(img)
+        guard cacheBytes > maxCacheBytes else { return }
+        for (oldID, entry) in cache.sorted(by: { $0.value.date < $1.value.date }) where oldID != id {
+            cache[oldID] = nil
+            cacheBytes -= Self.cost(entry.image)
+            if cacheBytes <= maxCacheBytes * 3 / 4 { break }
+        }
+    }
+
+    private static func cost(_ img: CGImage) -> Int { img.bytesPerRow * img.height }
+
+    /// Drops every image and pending capture (Hatch switched off).
+    func clear() {
+        epoch += 1
+        inFlight.values.forEach { $0.cancel() }
+        inFlight.removeAll()
+        cache.removeAll()
+        cacheBytes = 0
+        scWindows.removeAll()
+        scWindowsDate = .distantPast
     }
 
     /// Captures a batch concurrently (used when a preview panel opens).
@@ -41,10 +73,12 @@ final class Thumbnailer {
         for id in ids { Task { _ = await image(for: id, maxAge: 1.0) } }
     }
 
-    func forget(_ id: CGWindowID) { cache[id] = nil }
+    func forget(_ id: CGWindowID) {
+        if let old = cache.removeValue(forKey: id) { cacheBytes -= Self.cost(old.image) }
+    }
 
     func purge(keeping ids: Set<CGWindowID>) {
-        cache = cache.filter { ids.contains($0.key) }
+        for id in Array(cache.keys) where !ids.contains(id) { forget(id) }
     }
 
     private func refreshShareableContent(force: Bool = false) async {
@@ -60,7 +94,10 @@ final class Thumbnailer {
 
     private func capture(_ id: CGWindowID) async -> CGImage? {
         guard Permissions.hasScreenRecording else { return nil }
-        guard #available(macOS 14.0, *) else { return Self.legacyCapture(id, maxDimension: maxDimension) }
+        guard #available(macOS 14.0, *) else {
+            let maxDimension = maxDimension
+            return await Task.detached(priority: .userInitiated) { Self.legacyCapture(id, maxDimension: maxDimension) }.value
+        }
         await refreshShareableContent()
         if scWindows[id] == nil { await refreshShareableContent(force: true) }
         guard let window = scWindows[id] else { return nil }
@@ -82,8 +119,21 @@ final class Thumbnailer {
     }
 
     /// macOS 13 has no SCScreenshotManager; fall back to the window-server snapshot API.
+    /// Runs off the main thread; downsamples to `maxDimension` like the ScreenCaptureKit path.
     @available(macOS, deprecated: 14.0)
-    private static func legacyCapture(_ id: CGWindowID, maxDimension: CGFloat) -> CGImage? {
-        CGWindowListCreateImage(.null, .optionIncludingWindow, id, [.boundsIgnoreFraming, .nominalResolution])
+    nonisolated private static func legacyCapture(_ id: CGWindowID, maxDimension: CGFloat) -> CGImage? {
+        guard let full = CGWindowListCreateImage(.null, .optionIncludingWindow, id, [.boundsIgnoreFraming, .nominalResolution])
+        else { return nil }
+        let w = CGFloat(full.width), h = CGFloat(full.height)
+        let fit = min(1, maxDimension / max(w, h, 1))
+        guard fit < 1 else { return full }
+        let tw = max(1, Int(w * fit)), th = max(1, Int(h * fit))
+        guard let ctx = CGContext(data: nil, width: tw, height: th, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        else { return full }
+        ctx.interpolationQuality = .high
+        ctx.draw(full, in: CGRect(x: 0, y: 0, width: tw, height: th))
+        return ctx.makeImage() ?? full
     }
 }

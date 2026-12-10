@@ -50,7 +50,12 @@ final class HatchFeature {
 
     func openSettings(pane: String? = nil) { SettingsWindowController.shared.show(pane: pane) }
     func openPermissions() { OnboardingWindowController.shared.show() }
-    func showSwitcher() { Services.switcher?.showSwitcher(scope: .all) }
+    /// Without Accessibility there is no event tap, so a sticky switcher couldn't be dismissed
+    /// with Esc or a click outside; send the user to the permission window instead.
+    func showSwitcher() {
+        guard InputTap.shared.isRunning else { return openPermissions() }
+        Services.switcher?.showSwitcher(scope: .all)
+    }
 
     var needsPermissions: Bool { !Permissions.hasAccessibility || !Permissions.hasScreenRecording }
 
@@ -66,8 +71,8 @@ final class HatchFeature {
             .map(\.includeOtherSpaces).removeDuplicates()
             .sink { WindowManager.shared.includeOtherSpaces = $0 }
             .store(in: &cancellables)
-        axToken = NotificationCenter.default.addObserver(forName: .hatchAccessibilityGranted, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { InputTap.shared.restart() }
+        axToken = NotificationCenter.default.addObserver(forName: .hatchAccessibilityGranted, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.accessibilityGranted() }
         }
 
         WindowManager.shared.start()
@@ -76,11 +81,36 @@ final class HatchFeature {
         SwitcherModule.start()
         WidgetsModule.start()
         DockModule.start()
+
+        // Granted later (e.g. after an update re-signs the app): watch for it so the tap and
+        // window observers come alive without a relaunch.
+        if !Permissions.hasAccessibility, !awaitingGrant {
+            awaitingGrant = true
+            Permissions.shared.startPolling()
+        }
+    }
+
+    private var awaitingGrant = false
+
+    private func accessibilityGranted() {
+        guard running else { return }
+        InputTap.shared.restart()
+        // AX observers registered before the grant silently failed; rebuild them.
+        WindowManager.shared.stop()
+        WindowManager.shared.start()
+        NativeDockObserver.shared.stop()
+        NativeDockObserver.shared.start()
+        if awaitingGrant {
+            awaitingGrant = false
+            Permissions.shared.stopPolling()
+        }
     }
 
     private func stopModules() {
         guard running else { return }
         running = false
+        SettingsWindowController.shared.teardown()
+        OnboardingWindowController.shared.teardown()
         DockModule.stop()      // restores the macOS Dock if Hatch hid it
         SwitcherModule.stop()
         PreviewsModule.stop()
@@ -88,7 +118,9 @@ final class HatchFeature {
         NativeDockObserver.shared.stop()
         WindowManager.shared.stop()
         InputTap.shared.stop()
-        Permissions.shared.stopPolling()
+        Thumbnailer.shared.clear()
+        Permissions.shared.stopAllPolling()
+        awaitingGrant = false
         cancellables.removeAll()
         if let axToken { NotificationCenter.default.removeObserver(axToken) }
         axToken = nil

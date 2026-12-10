@@ -324,6 +324,7 @@ struct WDraggableFile<Content: View>: View {
 
 @MainActor
 final class WRecentFiles: WSampler {
+    override var touchesPrivateData: Bool { true }
     static let shared = WRecentFiles()
 
     struct File: Identifiable, Equatable {
@@ -487,6 +488,7 @@ struct WRecentFilesExpanded: View {
 
 @MainActor
 final class WScreenshots: WSampler {
+    override var touchesPrivateData: Bool { true }
     static let shared = WScreenshots()
     @Published private(set) var shots: [URL] = []
     @Published private(set) var folder: URL = WScreenshots.location()

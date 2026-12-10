@@ -21,14 +21,24 @@ final class Permissions: ObservableObject {
 
     private init() {}
 
+    /// Onboarding and Settings › General each hold one claim; the 1 s check runs while any is held.
+    private var pollClaims = 0
+
     func startPolling() {
-        timer?.invalidate()
+        pollClaims += 1
+        refresh()
+        guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
     }
 
-    func stopPolling() { timer?.invalidate(); timer = nil }
+    func stopPolling() {
+        pollClaims = max(0, pollClaims - 1)
+        if pollClaims == 0 { stopAllPolling() }
+    }
+
+    func stopAllPolling() { pollClaims = 0; timer?.invalidate(); timer = nil }
 
     func refresh() {
         let ax = AXIsProcessTrusted()
@@ -55,7 +65,9 @@ final class Permissions: ObservableObject {
         let path = Bundle.main.bundlePath
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/sh")
-        task.arguments = ["-c", "sleep 0.6; /usr/bin/open \"$0\"", path]
+        // Wait for this process to be fully gone (teardown may restore the Dock), then reopen.
+        task.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$0\"",
+                          path, "\(getpid())"]
         try? task.run()
         NSApp.terminate(nil)
     }

@@ -5,6 +5,7 @@ import SwiftUI
 /// Only talks to players that are already running — it never launches them.
 @MainActor
 final class WNowPlaying: WPollingSampler {
+    override var touchesPrivateData: Bool { true }
     static let shared = WNowPlaying()
 
     enum Player: String { case music = "Music", spotify = "Spotify"

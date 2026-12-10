@@ -231,7 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         toggle.target = self
         toggle.state = on ? .on : .off
         sub.addItem(toggle)
-        let note = NSMenuItem(title: on ? "Runs on this Mac only — nothing is uploaded"
+        let note = NSMenuItem(title: on ? "Runs on this Mac — nothing goes to your Crew"
                                         : "Off — no shortcuts, overlays or permission prompts",
                               action: nil, keyEquivalent: "")
         note.isEnabled = false
@@ -244,9 +244,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 perms.target = self
                 sub.addItem(perms)
             }
-            let switcher = NSMenuItem(title: "Show Window Switcher", action: #selector(showHatchSwitcher), keyEquivalent: "")
-            switcher.target = self
-            sub.addItem(switcher)
+            if !hatch.needsPermissions {
+                let switcher = NSMenuItem(title: "Show Window Switcher", action: #selector(showHatchSwitcher), keyEquivalent: "")
+                switcher.target = self
+                sub.addItem(switcher)
+            }
             if let dock = Services.dock {
                 let item = NSMenuItem(title: "Replace the macOS Dock", action: #selector(toggleHatchDock), keyEquivalent: "")
                 item.target = self

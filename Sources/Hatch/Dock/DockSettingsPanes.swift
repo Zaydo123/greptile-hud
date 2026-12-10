@@ -29,7 +29,7 @@ enum DockSettingsPanes {
 
 struct DockMainPane: View {
     @ObservedObject private var store = DockStores.settings
-    @ObservedObject private var backup = DockStores.nativeDock
+    @ObservedObject private var backup = NativeDockBackupFile.shared
     @ObservedObject private var profiles = DockStores.profiles
 
     var body: some View {
@@ -331,7 +331,7 @@ struct DockProfilesPane: View {
         alert.addButton(withTitle: "Delete")
         alert.addButton(withTitle: "Cancel")
         alert.buttons.first?.hasDestructiveAction = true
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard alert.runAboveHUD() == .alertFirstButtonReturn else { return }
         manager.delete(p.id)
         selectedID = store.value.profiles.first?.id
     }
@@ -409,7 +409,7 @@ private struct DockProfileEditor: View {
         alert.informativeText = "Your current items in “\(profile?.name ?? "")” are replaced by the apps and folders in the macOS Dock. Widgets and AppSense stay."
         alert.addButton(withTitle: "Replace")
         alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard alert.runAboveHUD() == .alertFirstButtonReturn else { return }
         let imported = DockProfileManager.importFromMacDock()
         manager.update(profileID) { p in
             p.items = imported.items
@@ -675,7 +675,7 @@ enum DockPickers {
             panel.allowedContentTypes = [.application]
             panel.directoryURL = URL(fileURLWithPath: "/Applications")
         }
-        return panel.runModal() == .OK ? panel.urls : []
+        return panel.runAboveHUD() == .OK ? panel.urls : []
     }
 }
 

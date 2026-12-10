@@ -113,6 +113,11 @@ final class PreviewController: PreviewPresenting, PreviewInteraction {
 
     func stop() {
         guard started else { return }
+        // A Folder Pop may be loading but not yet presented (hide() skips invisible panels).
+        folderPresentWork?.cancel()
+        folderPresentWork = nil
+        folderPresentToken = nil
+        model.folder?.deactivate()
         hide(animated: false)
         started = false
         if let tapHandler { InputTap.shared.removeHandler(tapHandler) }
@@ -250,7 +255,7 @@ final class PreviewController: PreviewPresenting, PreviewInteraction {
             let token = UUID()
             folderPresentToken = token
             let presentOnce: () -> Void = { [weak self] in
-                guard let self, self.folderPresentToken == token, self.model.folder === folder, self.anchorHovered else { return }
+                guard let self, self.started, self.folderPresentToken == token, self.model.folder === folder, self.anchorHovered else { return }
                 self.folderPresentToken = nil
                 self.folderPresentWork = nil
                 self.present()

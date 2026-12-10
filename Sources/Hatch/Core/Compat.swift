@@ -78,10 +78,20 @@ final class FrameTicker: NSObject {
     private let callback: (CFTimeInterval) -> Bool
     private var displayLink: AnyObject?
     private var timer: Timer?
+    private var usesTimer = false
 
+    /// While paused, the macOS 13 timer is removed entirely so an idle Dock costs no wakeups.
     var isPaused = false {
         didSet {
-            if #available(macOS 14.0, *) { (displayLink as? CADisplayLink)?.isPaused = isPaused }
+            guard isPaused != oldValue else { return }
+            if #available(macOS 14.0, *), !usesTimer {
+                (displayLink as? CADisplayLink)?.isPaused = isPaused
+            } else if isPaused {
+                timer?.invalidate()
+                timer = nil
+            } else {
+                scheduleTimer()
+            }
         }
     }
 
@@ -93,10 +103,17 @@ final class FrameTicker: NSObject {
             l.add(to: .main, forMode: .common)
             displayLink = l
         } else {
-            let t = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in self?.fire(CACurrentMediaTime()) }
-            RunLoop.main.add(t, forMode: .common)
-            timer = t
+            usesTimer = true
+            scheduleTimer()
         }
+    }
+
+    private func scheduleTimer() {
+        guard timer == nil else { return }
+        let t = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in self?.fire(CACurrentMediaTime()) }
+        t.tolerance = 0.002
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
     }
 
     @available(macOS 14.0, *)
@@ -110,7 +127,30 @@ final class FrameTicker: NSObject {
     func invalidate() {
         if #available(macOS 14.0, *) { (displayLink as? CADisplayLink)?.invalidate() }
         displayLink = nil
+        usesTimer = false
         timer?.invalidate()
         timer = nil
+    }
+}
+
+extension NSWindow.Level {
+    /// One above Greptile HUD's screen-saver-level panel.
+    static let aboveHUD = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
+}
+
+extension NSAlert {
+    /// `runModal()` that opens above a pinned Greptile HUD instead of behind it.
+    @discardableResult
+    func runAboveHUD() -> NSApplication.ModalResponse {
+        window.level = .aboveHUD
+        return runModal()
+    }
+}
+
+extension NSSavePanel {
+    /// `runModal()` that opens above a pinned Greptile HUD (open panels included).
+    func runAboveHUD() -> NSApplication.ModalResponse {
+        level = .aboveHUD
+        return runModal()
     }
 }

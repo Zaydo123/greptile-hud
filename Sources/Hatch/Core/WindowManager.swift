@@ -69,7 +69,11 @@ final class WindowManager: ObservableObject {
 
     private init() {}
 
+    private(set) var isRunning = false
+
     func start() {
+        guard !isRunning else { return }
+        isRunning = true
         let nc = NSWorkspace.shared.notificationCenter
         workspaceTokens.append(nc.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
             guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
@@ -82,7 +86,11 @@ final class WindowManager: ObservableObject {
             guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
             MainActor.assumeIsolated {
                 // Give the app a moment to create its AX hierarchy.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { self?.observe(app); self?.bump() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                    guard let self, self.isRunning, !app.isTerminated else { return }
+                    self.observe(app)
+                    self.bump()
+                }
             }
         })
         workspaceTokens.append(nc.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] n in
@@ -109,6 +117,7 @@ final class WindowManager: ObservableObject {
 
     /// Undoes `start()` (used when the Hatch feature is switched off inside GreptileHUD).
     func stop() {
+        isRunning = false
         for t in workspaceTokens { NSWorkspace.shared.notificationCenter.removeObserver(t) }
         workspaceTokens.removeAll()
         for o in appObservers.values { o.invalidate() }

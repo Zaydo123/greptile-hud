@@ -128,7 +128,6 @@ struct NativeDockBackup: Codable, Equatable {
 enum DockStores {
     static let settings = PersistedStore(name: "dock", default: DockSettings())
     static let profiles = PersistedStore(name: "dock-profiles", default: DockProfilesState())
-    static let nativeDock = PersistedStore(name: "dock-native-backup", default: NativeDockBackup())
 }
 
 extension DockMagnificationMode {

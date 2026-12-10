@@ -258,7 +258,7 @@ enum DockPower {
         alert.addButton(withTitle: button)
         alert.addButton(withTitle: "Cancel")
         NSApp.activate(ignoringOtherApps: true)
-        return alert.runModal() == .alertFirstButtonReturn
+        return alert.runAboveHUD() == .alertFirstButtonReturn
     }
 
     private static func run(_ tool: String, _ args: [String]) {

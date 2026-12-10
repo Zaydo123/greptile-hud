@@ -5,10 +5,11 @@ import SwiftUI
 final class OnboardingWindowController {
     static let shared = OnboardingWindowController()
     private var window: NSWindow?
+    private var closeToken: NSObjectProtocol?
 
     func show() {
-        Permissions.shared.startPolling()
         if window == nil {
+            Permissions.shared.startPolling()
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 520),
                              styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
             w.titlebarAppearsTransparent = true
@@ -17,6 +18,10 @@ final class OnboardingWindowController {
             w.contentView = NSHostingView(rootView: OnboardingView { [weak self] in self?.close() })
             w.center()
             window = w
+            // Closing releases the window, so the next show() builds a fresh one and re-claims polling.
+            closeToken = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.release() }
+            }
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
@@ -25,6 +30,22 @@ final class OnboardingWindowController {
     func close() {
         CoreSettings.general.value.checkedOnboarding = true
         window?.close()
+    }
+
+    /// Closes and releases the window without marking onboarding done (Hatch switched off).
+    func teardown() {
+        let w = window
+        release()
+        w?.close()
+    }
+
+    private func release() {
+        guard let w = window else { return }
+        if let closeToken { NotificationCenter.default.removeObserver(closeToken) }
+        closeToken = nil
+        window = nil
+        Permissions.shared.stopPolling()
+        DispatchQueue.main.async { w.contentView = nil }
     }
 }
 
@@ -52,7 +73,7 @@ struct OnboardingView: View {
             HStack(spacing: 8) {
                 Text("Granted but still shown as missing? macOS applies Screen Recording after a restart.")
                     .font(.caption).foregroundStyle(.secondary)
-                Button("Relaunch Hatch") { permissions.relaunch() }.controlSize(.small)
+                Button("Relaunch Greptile HUD") { permissions.relaunch() }.controlSize(.small)
             }
             HStack {
                 Button("Open Settings") { SettingsWindowController.shared.show(); done() }

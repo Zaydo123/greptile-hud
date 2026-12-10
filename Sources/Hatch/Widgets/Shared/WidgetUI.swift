@@ -460,6 +460,11 @@ extension View {
 /// Base for shared data sources: runs only while at least one widget using it is on screen.
 @MainActor
 class WSampler: ObservableObject {
+    /// Samplers that read personal data (files, the playing track) or go online. The widget
+    /// gallery's previews never start these, so browsing it can't trigger a folder or
+    /// Automation prompt or a network request.
+    var touchesPrivateData: Bool { false }
+
     private(set) var users = 0
     var isActive: Bool { users > 0 }
 
@@ -510,19 +515,19 @@ class WPollingSampler: WSampler {
 
 private struct WSubscribeModifier: ViewModifier {
     let samplers: [WSampler]
-    @State private var subscribed = false
+    @Environment(\.wPreview) private var preview
+    @State private var subscribed: [WSampler] = []
 
     func body(content: Content) -> some View {
         content
             .onAppear {
-                guard !subscribed else { return }
-                subscribed = true
-                samplers.forEach { $0.retain() }
+                guard subscribed.isEmpty else { return }
+                subscribed = preview ? samplers.filter { !$0.touchesPrivateData } : samplers
+                subscribed.forEach { $0.retain() }
             }
             .onDisappear {
-                guard subscribed else { return }
-                subscribed = false
-                samplers.forEach { $0.release() }
+                subscribed.forEach { $0.release() }
+                subscribed = []
             }
     }
 }

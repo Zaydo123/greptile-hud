@@ -51,16 +51,34 @@ final class WEventKit: ObservableObject {
     private var requestingEvents = false
     private var requestingReminders = false
 
-    private init() {
+    /// Store-change observation runs only while a calendar/reminders widget has asked for data
+    /// since Hatch started; `shutdown()` (Hatch switched off) ends it and drops what was read.
+    private(set) var isActive = false
+
+    private init() {}
+
+    private func activate() {
+        guard !isActive else { return }
+        isActive = true
         observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.storeChanged() }
         }
+    }
+
+    func shutdown() {
+        isActive = false
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
+        eventCache = nil
+        reminders = []
+        remindersLoaded = false
     }
 
     var eventsGranted: Bool { eventStatus.rawValue == 3 }
     var remindersGranted: Bool { reminderStatus.rawValue == 3 }
 
     private func storeChanged() {
+        guard isActive else { return }
         eventCache = nil
         generation += 1
         if remindersGranted { reloadReminders() }
@@ -75,6 +93,7 @@ final class WEventKit: ObservableObject {
 
     /// Called when a calendar widget appears: prompts once if never asked.
     func ensureEvents() {
+        activate()
         refreshStatus()
         guard eventStatus == .notDetermined, !requestingEvents else { return }
         requestingEvents = true
@@ -90,6 +109,7 @@ final class WEventKit: ObservableObject {
     }
 
     func ensureReminders() {
+        activate()
         refreshStatus()
         if remindersGranted, !remindersLoaded { reloadReminders() }
         guard reminderStatus == .notDetermined, !requestingReminders else { return }
@@ -165,7 +185,7 @@ final class WEventKit: ObservableObject {
     // MARK: Reminders
 
     func reloadReminders() {
-        guard remindersGranted else { return }
+        guard isActive, remindersGranted else { return }
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
         store.fetchReminders(matching: predicate) { result in
             let items: [WReminderItem] = (result ?? []).map { r in
@@ -183,6 +203,7 @@ final class WEventKit: ObservableObject {
                 }
             }
             Task { @MainActor in
+                guard WEventKit.shared.isActive else { return }  // Hatch switched off meanwhile
                 WEventKit.shared.reminders = items
                 WEventKit.shared.remindersLoaded = true
             }

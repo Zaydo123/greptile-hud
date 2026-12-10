@@ -13,7 +13,9 @@ final class HatchPanel: NSPanel {
         super.init(contentRect: .zero,
                    styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
                    backing: .buffered, defer: true)
-        self.level = level
+        // Inside Greptile HUD, overlays must clear the HUD panel (screen-saver level) or a
+        // pinned HUD would cover the switcher and previews.
+        self.level = level.rawValue >= NSWindow.Level.popUpMenu.rawValue ? .aboveHUD : level
         isFloatingPanel = true
         hidesOnDeactivate = false
         becomesKeyOnlyIfNeeded = true

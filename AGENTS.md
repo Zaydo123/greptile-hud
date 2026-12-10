@@ -259,7 +259,9 @@ clicked control looking idle while its request is in flight.
   shims in `Core/Compat.swift` (or an `#available` fallback) for any 14-only
   API; don't raise `LSMinimumSystemVersion` for Hatch.
 - Hatch is local-only. Nothing it sees (windows, titles, apps, files, calendar)
-  is uploaded or mixed into the Crew/usage data. Its storage lives in
+  is uploaded or mixed into the Crew/usage data. The only network use is the
+  three opt-in, off-by-default options (Open-Meteo weather, LRCLIB lyrics,
+  Spotify artwork); keep that list and the README in step if it changes. Its storage lives in
   `~/Library/Application Support/GreptileHUD/Hatch`, separate from a standalone
   Hatch install.
 - Hatch's own colors and settings UI are intentionally its own; the `Tokyo`

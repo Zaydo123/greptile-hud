@@ -366,7 +366,7 @@ enum DockFileActions {
         alert.addButton(withTitle: "Cancel")
         alert.buttons.first?.hasDestructiveAction = true
         NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard alert.runAboveHUD() == .alertFirstButtonReturn else { return }
         DockScript.run("tell application \"Finder\" to empty trash")
     }
 

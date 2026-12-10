@@ -72,7 +72,7 @@ final class DockController: DockPresenting {
     func bootstrap() {
         // Crash recovery: give the macOS Dock back if we left it hidden while the feature is off.
         let s = settings
-        if DockNativeDockHider.isHiddenByHatch && !(s.enabled && s.hideNativeDock) {
+        if DockNativeDockHider.isHiddenByHatch && !wantsNativeDockHidden(s) {
             DockNativeDockHider.restore()
         }
         DockStores.settings.$value
@@ -81,7 +81,7 @@ final class DockController: DockPresenting {
             }
             .store(in: &cancellables)
         if s.enabled { startDock() }
-        if s.enabled && s.hideNativeDock { DockNativeDockHider.hide() }
+        if wantsNativeDockHidden(s) { DockNativeDockHider.hide() }
     }
 
     func shutdown() {
@@ -95,10 +95,7 @@ final class DockController: DockPresenting {
         if new.enabled != isRunning {
             if new.enabled { startDock() } else { stopDock() }
         }
-        let wantHidden = new.enabled && new.hideNativeDock
-        if wantHidden != (old.enabled && old.hideNativeDock) || (wantHidden != DockNativeDockHider.isHiddenByHatch) {
-            DockNativeDockHider.sync(wantHidden: wantHidden)
-        }
+        reconcileNativeDock()
         if new.enabled && !old.enabled && !new.hideNativeDock && !new.askedAboutNativeDock {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Self.offerToHideNativeDock() }
         }
@@ -120,7 +117,7 @@ final class DockController: DockPresenting {
         alert.addButton(withTitle: "Hide macOS Dock")
         alert.addButton(withTitle: "Keep Both")
         NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn { store.value.hideNativeDock = true }
+        if alert.runAboveHUD() == .alertFirstButtonReturn { store.value.hideNativeDock = true }
     }
 
     private func startDock() {
@@ -148,6 +145,7 @@ final class DockController: DockPresenting {
             MainActor.assumeIsolated {
                 self?.syncWindows()
                 self?.rebuildEntries()
+                self?.reconcileNativeDock()
             }
         }
 
@@ -193,10 +191,21 @@ final class DockController: DockPresenting {
         Log.dock.info("Hatch Dock stopped")
     }
 
+    /// Hide the macOS Dock only while a Hatch Dock is actually shown on at least one display;
+    /// otherwise (e.g. every display switched off) the user would be left with no Dock at all.
+    private func wantsNativeDockHidden(_ s: DockSettings) -> Bool {
+        s.enabled && s.hideNativeDock && !targetScreens(s).isEmpty
+    }
+
+    private func reconcileNativeDock() {
+        let want = wantsNativeDockHidden(settings)
+        if want != DockNativeDockHider.isHiddenByHatch { DockNativeDockHider.sync(wantHidden: want) }
+    }
+
     // MARK: Windows
 
-    private func targetScreens() -> [NSScreen] {
-        let s = settings
+    private func targetScreens(_ s: DockSettings? = nil) -> [NSScreen] {
+        let s = s ?? settings
         switch s.displayMode {
         case .mainOnly:
             return NSScreen.screens.first.map { [$0] } ?? []

@@ -68,6 +68,7 @@ private struct WWeatherCache: Codable, Equatable {
 /// location. No API key, no account, no location services: coordinates come from Settings.
 @MainActor
 final class WWeather: WSampler {
+    override var touchesPrivateData: Bool { true }
     static let shared = WWeather()
 
     private let cache = PersistedStore(name: "widgets-weather-cache", default: WWeatherCache())

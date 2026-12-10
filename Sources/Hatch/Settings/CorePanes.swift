@@ -76,13 +76,14 @@ struct GeneralPane: View {
             }
         }
         .onAppear { permissions.startPolling() }
+        .onDisappear { permissions.stopPolling() }
     }
 
     private func exportSettings() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "Hatch Settings.json"
         panel.allowedContentTypes = [.json]
-        guard panel.runModal() == .OK, let url = panel.url, let data = StoreRegistry.exportAll() else { return }
+        guard panel.runAboveHUD() == .OK, let url = panel.url, let data = StoreRegistry.exportAll() else { return }
         do { try data.write(to: url); message = "Exported to \(url.lastPathComponent)." }
         catch { message = error.localizedDescription }
     }
@@ -90,7 +91,7 @@ struct GeneralPane: View {
     private func importSettings() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
-        guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return }
+        guard panel.runAboveHUD() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return }
         message = StoreRegistry.importAll(data) ? "Imported settings." : "That file isn't a Hatch settings export."
     }
 
@@ -101,7 +102,7 @@ struct GeneralPane: View {
         alert.addButton(withTitle: "Reset")
         alert.addButton(withTitle: "Cancel")
         alert.alertStyle = .warning
-        if alert.runModal() == .alertFirstButtonReturn { StoreRegistry.resetAll(); message = "Settings reset." }
+        if alert.runAboveHUD() == .alertFirstButtonReturn { StoreRegistry.resetAll(); message = "Settings reset." }
     }
 }
 
@@ -186,7 +187,7 @@ struct AboutPane: View {
     var body: some View {
         SettingsPage(title: "About & Privacy") {
             SettingsGroup(title: "Hatch") {
-                Text("Hatch \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
+                Text("Hatch, bundled with Greptile HUD \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
                     .font(.headline)
                 Text("A free, open-source (MIT) window previewer, window switcher and Dock replacement for macOS. No accounts, no licence keys, no trials — every feature is included.")
                     .foregroundStyle(.secondary)

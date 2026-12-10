@@ -139,6 +139,12 @@ final class WPomodoroModel: ObservableObject {
                      body: body, sound: WidgetPrefs.current.pomodoroSound)
     }
 
+    /// Re-arms the tick after Hatch is switched back on (a session kept running while off).
+    func resume() {
+        rollover()
+        ensureTimer()
+    }
+
     func stop() { timer = nil }
 }
 
@@ -332,6 +338,9 @@ final class WTimerModel: ObservableObject {
         flashUntil = Date().addingTimeInterval(8)
         WNotify.post(title: "Timer done", body: "Your \(WidgetFormat.compactDuration(duration)) timer has finished.", sound: true)
     }
+
+    /// Re-arms the tick after Hatch is switched back on; a timer that ended meanwhile fires now.
+    func resume() { ensureTimer() }
 
     func stop() { timer = nil }
 }

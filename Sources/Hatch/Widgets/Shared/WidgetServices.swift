@@ -6,8 +6,9 @@ enum WServices {
     static func startBackground() {
         // Clipboard history follows its (off-by-default) setting.
         WClipboard.shared.activate()
-        // Resume a running pomodoro after relaunch so transitions still notify.
-        _ = WPomodoroModel.shared
+        // Resume a running pomodoro/timer after relaunch or re-enabling so transitions still notify.
+        WPomodoroModel.shared.resume()
+        WTimerModel.shared.resume()
     }
 
     static func stopAll() {
@@ -17,6 +18,7 @@ enum WServices {
         WCaffeinate.shared.stop()
         WPomodoroModel.shared.stop()
         WTimerModel.shared.stop()
+        WEventKit.shared.shutdown()
         let samplers: [WSampler] = [
             WCPUSampler.shared, WMemorySampler.shared, WNetworkSampler.shared, WStorageSampler.shared,
             WBatterySampler.shared, WTopAppsSampler.shared, WThermal.shared, WAudioDevice.output, WAudioDevice.input,

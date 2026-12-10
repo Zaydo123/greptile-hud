@@ -88,7 +88,8 @@ struct SwitcherSettings: Codable, Equatable {
     var enabled = true
     var trigger: KeyCombo = .optionTab
     /// Extra shortcuts that open the switcher pre-filtered.
-    var currentAppShortcut = SwitcherShortcut(KeyCombo(keyCode: UInt16(kVK_ANSI_Grave), modifiers: .option))
+    /// Off by default inside Greptile HUD: ⌥` is the grave-accent dead key on many layouts.
+    var currentAppShortcut = SwitcherShortcut(nil)
     var currentSpaceShortcut = SwitcherShortcut(nil)
     var currentDisplayShortcut = SwitcherShortcut(nil)
     /// A quick tap-and-release under this delay switches without ever showing the switcher.
@@ -132,10 +133,11 @@ enum GestureDockClickAction: String, Codable, CaseIterable, Identifiable {
 
 struct GestureSettings: Codable, Equatable {
     // System Dock icons
-    var dockCommandRightClickQuit = true
+    /// ⌘/⌥⌘-right-click quits/force-quits without asking, so it's opt-in.
+    var dockCommandRightClickQuit = false
     var dockClickToMinimize = false
     var dockClickAction: GestureDockClickAction = .minimize
-    var dockScrollWheel = true
+    var dockScrollWheel = false
     var dockTrackpadSwipe = true
     var dockPinchToQuit = false
 

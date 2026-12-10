@@ -66,6 +66,7 @@ final class MediaSession: ObservableObject {
             let result = await MediaPlayerBridge.shared.fetch(player)
             guard let self else { return }
             self.fetching = false
+            guard self.timer != nil else { return }  // stopped meanwhile: no artwork/lyrics lookups
             self.apply(result)
         }
     }

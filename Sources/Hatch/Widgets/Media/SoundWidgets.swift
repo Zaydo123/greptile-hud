@@ -169,13 +169,22 @@ final class WVoiceMemos: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
         if isRecording { stopRecording() } else { startRecording() }
     }
 
+    /// Identifies the click that asked for microphone access; `stopAll()` (Hatch switched off)
+    /// invalidates it so a late grant can't start a recording nobody is looking at.
+    private var pendingRequest: UUID?
+
     func startRecording() {
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: break
         case .notDetermined:
+            let token = UUID()
+            pendingRequest = token
             AVCaptureDevice.requestAccess(for: .audio) { ok in
                 Task { @MainActor in
-                    if ok { WVoiceMemos.shared.startRecording() } else { WVoiceMemos.shared.permissionDenied = true }
+                    let vm = WVoiceMemos.shared
+                    guard vm.pendingRequest == token else { return }
+                    vm.pendingRequest = nil
+                    if ok { vm.startRecording() } else { vm.permissionDenied = true }
                 }
             }
             return
@@ -243,6 +252,7 @@ final class WVoiceMemos: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
     }
 
     func stopAll() {
+        pendingRequest = nil
         if isRecording { stopRecording() }
         stopPlayback()
     }

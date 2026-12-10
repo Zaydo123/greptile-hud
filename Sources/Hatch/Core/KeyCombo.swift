@@ -102,6 +102,13 @@ struct KeyRecorder: View {
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
             if event.type == .keyDown {
                 if event.keyCode == UInt16(kVK_Escape) && event.modifierFlags.shortcutRelevant.isEmpty { stop(); return nil }
+                // A bare letter or digit would be swallowed system-wide; only F-keys may stand alone.
+                let fKeys: Set<Int> = [kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7, kVK_F8, kVK_F9, kVK_F10,
+                                       kVK_F11, kVK_F12, kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20]
+                if event.modifierFlags.shortcutRelevant.isEmpty, !fKeys.contains(Int(event.keyCode)) {
+                    NSSound.beep()
+                    return nil
+                }
                 combo = KeyCombo(keyCode: event.keyCode, modifiers: event.modifierFlags)
                 stop()
                 return nil

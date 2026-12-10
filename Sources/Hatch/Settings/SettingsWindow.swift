@@ -5,6 +5,7 @@ import SwiftUI
 final class SettingsWindowController {
     static let shared = SettingsWindowController()
     private var window: NSWindow?
+    private var closeToken: NSObjectProtocol?
     private let selection = SettingsSelection()
 
     func show(pane: String? = nil) {
@@ -21,13 +22,33 @@ final class SettingsWindowController {
             w.contentView = NSHostingView(rootView: SettingsRootView(selection: selection))
             w.center()
             window = w
+            // Closing releases the hosted SwiftUI tree, so panes (widget gallery previews,
+            // permission polling) stop instead of living on in a hidden window.
+            closeToken = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.release() }
+            }
         }
         // Settings is the one place Hatch behaves like a regular app (Dock icon + menu while open).
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
-        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in
-            DispatchQueue.main.async { NSApp.setActivationPolicy(.accessory) }
+    }
+
+    /// Closes and releases the window (Hatch switched off): nothing hosted keeps running.
+    func teardown() {
+        let w = window
+        release()
+        w?.close()
+    }
+
+    private func release() {
+        guard let w = window else { return }
+        if let closeToken { NotificationCenter.default.removeObserver(closeToken) }
+        closeToken = nil
+        window = nil
+        DispatchQueue.main.async {
+            w.contentView = nil
+            NSApp.setActivationPolicy(.accessory)
         }
     }
 }

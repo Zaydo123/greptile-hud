@@ -69,7 +69,10 @@ final class NativeDockObserver {
             guard (n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier == "com.apple.dock"
             else { return }
             MainActor.assumeIsolated {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self?.attach() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    guard let self, self.launchToken != nil else { return }  // stopped meanwhile
+                    self.attach()
+                }
             }
         }
         // The Dock can restart without a launch notification reaching us (e.g. `killall Dock`).

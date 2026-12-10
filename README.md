@@ -295,7 +295,8 @@ thumbnails need it; Greptile HUD may need a relaunch after granting it).
   minimized ones and windows on other Spaces; click to focus, close/minimize/
   tile from the preview. Folder Pop and music controls in the Dock too.
 - **⌥⇥ window switcher** — every window with live thumbnails; type to search,
-  ⌘W/⌘M/⌘Q/⌘H on the selection. ⌘⇥ is enhanced to pick a single window.
+  ⌘W/⌘M/⌘Q/⌘H on the selection. While the macOS ⌘⇥ switcher is open, ⌘↓ or
+  ⌘` lists the highlighted app's windows to pick one.
 - **Window gestures & snapping** — snap halves/quarters/full from shortcuts or
   title-bar gestures; Dock-icon swipes to minimize/restore.
 - **Hatch Dock** (separate opt-in, **Replace the macOS Dock**) — a Dock per
@@ -303,12 +304,22 @@ thumbnails need it; Greptile HUD may need a relaunch after granting it).
   (clocks, calendar, weather, system stats, Pomodoro, clipboard…). Turning it
   off or quitting restores your macOS Dock exactly as it was.
 
-Everything is configured in **Hatch Settings…**. All of it runs on your Mac:
-nothing is uploaded, and only the weather widget (Open-Meteo) and synced lyrics
-touch the network, each only after you turn it on. Calendar, Reminders and
+Shortcuts Hatch takes while it's on: ⌥⇥ / ⌥⇧⇥, and ⌘↓ / ⌘` inside the
+macOS ⌘⇥ switcher; swiping on a Dock icon minimizes (down) or restores (up)
+its windows. Everything else is off until you turn it on, including ⌥` for
+the current app's windows, snapping shortcuts, ⌘-right-click to quit from the
+Dock and scrolling on Dock icons. If Greptile HUD is ever force-quit while the
+Hatch Dock hides the macOS one, a small watcher restores it; by hand it's
+`defaults write com.apple.dock autohide -bool false; defaults delete com.apple.dock autohide-delay; killall Dock`.
+
+Everything is configured in **Hatch Settings…**. All of it runs on your Mac and
+nothing it sees reaches your Crew. Three options go online, each off until you
+turn it on: the weather widgets (your location or city to Open-Meteo), synced
+lyrics (the playing track's title and artist to LRCLIB), and online Spotify
+artwork (loaded from Spotify's own image server). Calendar, Reminders and
 microphone are asked for only when you add a widget that needs them. Settings
 live in `~/Library/Application Support/GreptileHUD/Hatch`. Window thumbnails
-use ScreenCaptureKit on macOS 14+ and the older window-snapshot API on 13.
+use ScreenCaptureKit on macOS 14 and later, and the older window-snapshot API on 13.
 
 ## Updates and releases
 

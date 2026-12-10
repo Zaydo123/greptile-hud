@@ -3,12 +3,16 @@ import Foundation
 
 /// Where everything Hatch stores lives. Nothing leaves this directory unless the user exports it.
 enum AppPaths {
-    static let support: URL = {
+    /// The folder, without creating it (for read-only probes while Hatch is off).
+    static let supportURL: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         // Kept apart from a standalone Hatch.app's own folder so the two never share state.
-        let dir = base.appendingPathComponent("GreptileHUD/Hatch", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
+        return base.appendingPathComponent("GreptileHUD/Hatch", isDirectory: true)
+    }()
+
+    static let support: URL = {
+        try? FileManager.default.createDirectory(at: supportURL, withIntermediateDirectories: true)
+        return supportURL
     }()
 
     static func file(_ name: String) -> URL { support.appendingPathComponent(name) }

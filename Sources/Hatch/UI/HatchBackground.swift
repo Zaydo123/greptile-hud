@@ -10,7 +10,7 @@ struct HatchBackground: View {
 
     var body: some View {
         let s = appearance.value
-        let radius = cornerRadius ?? s.cornerRadius
+        let radius: CGFloat = cornerRadius ?? CGFloat(s.cornerRadius)
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         ZStack {
             switch materialOverride ?? s.material {
@@ -42,15 +42,25 @@ private struct GlassLayer<S: Shape>: View {
     let opacity: Double
 
     var body: some View {
+        // Liquid Glass needs the macOS 26 SDK (Swift 6.2 toolchain); older toolchains, such as
+        // CI's, compile only the frosted fallback.
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             Color.clear
                 .glassEffect(.regular, in: shape)
                 .overlay(shape.fill(Color(nsColor: .windowBackgroundColor).opacity(opacity * 0.35)))
         } else {
-            ZStack {
-                VisualEffectBlur(material: .popover).clipShape(shape)
-                shape.fill(Color(nsColor: .windowBackgroundColor).opacity(opacity * 0.3))
-            }
+            frosted
+        }
+        #else
+        frosted
+        #endif
+    }
+
+    private var frosted: some View {
+        ZStack {
+            VisualEffectBlur(material: .popover).clipShape(shape)
+            shape.fill(Color(nsColor: .windowBackgroundColor).opacity(opacity * 0.3))
         }
     }
 }
