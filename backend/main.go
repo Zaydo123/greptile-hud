@@ -1,14 +1,18 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 )
 
@@ -60,10 +64,56 @@ func main() {
 
 	handler := logRequests(newMux(s))
 	addr := ":" + cfg.port
-	logf("vibecoders server listening on %s", addr)
-	if err := newHTTPServer(addr, handler).ListenAndServe(); err != nil {
+
+	// Render sends SIGTERM before every deploy. Without a drain, the process
+	// dies mid-flight and a HUD write that was already accepted (status,
+	// banner, usage upload) never lands. Signalling a context instead lets
+	// Shutdown finish the requests that are already in the handlers while
+	// refusing new connections, so a deploy looks like a slow poll, not a
+	// dropped write.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		logger.Fatalf("listen: %v", err)
+	}
+	logf("vibecoders server listening on %s", ln.Addr())
+	err = serveUntilShutdown(ctx, newHTTPServer(addr, handler), ln, shutdownGrace)
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Fatalf("server: %v", err)
 	}
+	logf("server stopped")
+}
+
+// shutdownGrace bounds the drain. It is generous next to the slowest handler
+// (a single query, or a 300 KB avatar read) but well under Render's kill
+// window, so a stuck request can never hold the process past its replacement.
+const shutdownGrace = 10 * time.Second
+
+// serveUntilShutdown serves on ln until ctx is cancelled, then stops accepting
+// connections and waits up to grace for the requests already in handlers to
+// finish. It is factored out of main so the drain is testable without a
+// signal: Serve's own result is returned unchanged, and a clean shutdown
+// returns nil rather than http.ErrServerClosed.
+func serveUntilShutdown(ctx context.Context, srv *http.Server, ln net.Listener, grace time.Duration) error {
+	// Buffered, so the serving goroutine can always report and exit even when
+	// the drain path no longer reads from it.
+	errc := make(chan error, 1)
+	go func() { errc <- srv.Serve(ln) }()
+
+	select {
+	case err := <-errc:
+		return err // failed to serve: a bind error, already closed, etc.
+	case <-ctx.Done():
+	}
+
+	sctx, cancel := context.WithTimeout(context.Background(), grace)
+	defer cancel()
+	if err := srv.Shutdown(sctx); err != nil {
+		return err
+	}
+	return nil
 }
 
 // Connection timeouts for the public HTTP server. The service is
