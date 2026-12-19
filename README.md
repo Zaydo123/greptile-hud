@@ -111,10 +111,11 @@ Failures never merge into the running pile, so a red run can't hide inside a blu
 one. With the default **Status** sort, rows go in flight first, then failures,
 then successes; yours ahead of other people's within each.
 
-**While the HUD is open** it polls every 12 seconds instead of once a minute, so
-run state and steps stay live. Only the Actions column re-fetches on that
-cadence — the much more expensive PR sweep still runs about once a minute, which
-keeps the whole thing well inside GitHub's rate limit.
+**While the HUD is open** it polls every 20 seconds instead of once every 5
+minutes, so run state and steps stay live. Only the Actions column re-fetches on
+that cadence — the much more expensive PR sweep still re-runs only once its data
+has gone stale (about every 45 seconds), and hidden sweeps slow back to every 5
+minutes, which keeps the whole thing well inside GitHub's rate limit.
 
 Running actions sort to the top. Cron/`schedule` and other non-you triggers are
 filtered out, so it's only the work you set off.
@@ -211,7 +212,8 @@ vibecoders integration with the `backend/` service:
   in the period are hidden). Activity comes with visible
   Central Time date ranges, rankings, sprint maps, exact sprint rows, join dates, and
   last-online times. Hovering a sprint-map block shows its active duration and
-  every overlapping sprint's exact boundaries. Data refreshes every minute.
+  every overlapping sprint's exact boundaries. Data refreshes every 5 minutes,
+  and as soon as the HUD opens.
 - **Devtime tracking** — while Cursor, VS Code, iTerm2, Terminal, Ghostty, etc.
   are running, the app sends a heartbeat every 60s so the backend accrues
   devtime (this replaces the standalone `backend/client/devtime.sh` agent if
@@ -427,8 +429,8 @@ Everything comes from the GitHub API via `gh`:
   Left Shift is `56`, Right Option is `61`, etc.
 - **Hold-to-latch delay**: `HUDState.latchDelay` (1.2s) in `Sources/HUDView.swift`.
 - **Actions step detail**: `GH.jobsJQ` / `fetchRunProgress` in `Sources/GitHub.swift`.
-- **Refresh interval**: 60s background timer in `applicationDidFinishLaunching`;
-  12s while the overlay is open (`startLiveRefresh` → `PRStore.refreshLive`).
+- **Refresh interval**: 5-minute background timer in `applicationDidFinishLaunching`;
+  20s while the overlay is open (`startLiveRefresh` → `PRStore.refreshLive`).
 - **Score regex / parsing**: `commentsJQ` in `Sources/GitHub.swift`.
 - **Colors**: the whole palette lives in `Sources/Theme.swift` (`Tokyo`), so a
   re-tint is a one-file change.
