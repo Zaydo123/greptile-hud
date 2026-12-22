@@ -133,7 +133,9 @@ final class UpdateController: ObservableObject {
             alert.informativeText = error.localizedDescription
             alert.addButton(withTitle: "Download Manually")
             alert.addButton(withTitle: "Cancel")
-            if runAboveHUD(alert) == .alertFirstButtonReturn { NSWorkspace.shared.open(release.htmlURL) }
+            // html_url comes from the GitHub API, so route it through the same
+            // HTTP/HTTPS guard the HUD's click-throughs use.
+            if runAboveHUD(alert) == .alertFirstButtonReturn { openWebURL(release.htmlURL.absoluteString) }
         }
     }
 
