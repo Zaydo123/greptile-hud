@@ -329,7 +329,13 @@ final class StatusStore: ObservableObject {
         let exceedsDuration = now.timeIntervalSince(session.startedAt) >= Self.maxDuration
         let idleTooLong = session.requiresPresence && idleSeconds >= idleCutoff
         guard exceedsDuration || idleTooLong else { return nil }
-        sessions[index].endedAt = now
+        // Record the stop at the point the activity was no longer allowed to
+        // run, not at the moment this periodic guard happened to notice. A
+        // Mac asleep overnight can notice days later (or the app relaunched
+        // days later); stamping `now` would credit the whole gap as activity
+        // and push the session past the server's 7-day history cap, so the
+        // upload is rejected and retried forever.
+        sessions[index].endedAt = min(now, session.startedAt.addingTimeInterval(Self.maxDuration))
         save()
         return session.id
     }
