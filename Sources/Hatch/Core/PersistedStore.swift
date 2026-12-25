@@ -24,7 +24,7 @@ enum AppPaths {
     }
 }
 
-/// A Codable value persisted as `~/Library/Application Support/Hatch/<name>.json`.
+/// A Codable value persisted as `~/Library/Application Support/GreptileHUD/Hatch/<name>.json`.
 ///
 /// Every feature module owns one or more stores for its own settings struct, so modules never
 /// edit a shared settings type. Missing keys fall back to the struct's defaults (see
