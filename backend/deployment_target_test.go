@@ -111,6 +111,48 @@ func TestAppDeploymentTargetMatchesPlistAndDocs(t *testing.T) {
 	}
 }
 
+// The embedded landing page is the first place a prospective user reads the
+// floor, and nothing compiles it: a target bump that updates build.sh,
+// Info.plist, README and AGENTS.md would leave the site still promising the
+// old macOS. Every floor mention in site/index.html must agree with build.sh's
+// -target, and the architecture claim must match the two slices lipo welds.
+func TestLandingPageMatchesDeploymentTarget(t *testing.T) {
+	target := mustCapture(t, "build.sh -target", readRepoRootFile(t, "build.sh"), buildTargetRe)
+	page := landingPage(t)
+
+	// "macOS 13+" appears in the hero eyebrow and the closing CTA; both are
+	// user-visible promises, so every match must carry the real floor.
+	plusRe := regexp.MustCompile(`macOS ([0-9]+(?:\.[0-9]+)*)\+`)
+	pluses := plusRe.FindAllStringSubmatch(page, -1)
+	if len(pluses) == 0 {
+		t.Fatalf("%s: pattern %q matched nothing — the page was rewritten and this guard is blind", landingPagePath, plusRe.String())
+	}
+	for _, m := range pluses {
+		if normalizeVersion(m[1]) != normalizeVersion(target) {
+			t.Errorf("%s says macOS %s+ but build.sh targets macos%s", landingPagePath, m[1], target)
+		}
+	}
+
+	orNewerRe := regexp.MustCompile(`macOS ([0-9]+(?:\.[0-9]+)*) or newer`)
+	orNewer := orNewerRe.FindAllStringSubmatch(page, -1)
+	if len(orNewer) == 0 {
+		t.Fatalf("%s: pattern %q matched nothing — the FAQ line moved and this guard is blind", landingPagePath, orNewerRe.String())
+	}
+	for _, m := range orNewer {
+		if normalizeVersion(m[1]) != normalizeVersion(target) {
+			t.Errorf("%s says macOS %s or newer but build.sh targets macos%s", landingPagePath, m[1], target)
+		}
+	}
+
+	// The page promises a universal app; build.sh's arch list is what makes
+	// that true (pinned to arm64+x86_64 in the test above).
+	for _, claim := range []string{"Apple Silicon &amp; Intel", "Apple Silicon and Intel"} {
+		if !strings.Contains(page, claim) {
+			t.Errorf("%s dropped the %q architecture claim", landingPagePath, claim)
+		}
+	}
+}
+
 // normalizeVersion trims trailing zero components so "13" and "13.0" compare
 // equal — the docs say "13+", the compiler flags say "13.0".
 func normalizeVersion(v string) string {
