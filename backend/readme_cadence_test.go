@@ -76,6 +76,11 @@ func TestReadmeQuotesTheRealRefreshCadence(t *testing.T) {
 			fmt.Sprintf("Data refreshes every %d minutes, and as soon as the HUD opens.", crewMin),
 		},
 		{
+			"Menu-bar Refresh now bullet",
+			"menu-bar refresh cadence",
+			fmt.Sprintf("(it also auto-refreshes every %d minutes and on every peek)", bgMin),
+		},
+		{
 			"Tuning bullet",
 			"refresh interval tuning",
 			fmt.Sprintf("%d-minute background timer in `applicationDidFinishLaunching`; %ds while the overlay is open (`startLiveRefresh` → `PRStore.refreshLive`).", bgMin, liveSec),

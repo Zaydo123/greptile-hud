@@ -392,7 +392,7 @@ That's the only setup. After that, just hold Right Shift anywhere.
 
 - **Show HUD (pinned)** — keep the overlay open so you can click around without
   holding Shift (Esc or the ✕ closes it)
-- **Refresh now** — force a resync (it also auto-refreshes every 60s and on every peek)
+- **Refresh now** — force a resync (it also auto-refreshes every 5 minutes and on every peek)
 - **Check for Updates…** — check immediately; background checks also run every six hours.
   When an update is waiting this reads **Install Update x.y.z…** (or shows download progress)
 - **Screenshot Shelf** — opt-in clipboard-and-corner screenshot thumbnails, and
